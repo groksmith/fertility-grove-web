@@ -174,11 +174,11 @@ but no such line.
 **Ask:** add `whoFor` (up to 120 characters, set by admins) to `GetGroupViewModel`,
 `GroupListItemViewModel` and `VisitorGroupViewModel`.
 
-**Today:** the "Who it's for" panel is hidden on group pages (member and public) while the line is
-empty.
+**Today:** group pages (member and public) show the prototype's line for a group of the same name,
+or one in its wording, marked "Sample" (`src/lib/api/prototype-fill.ts`).
 
-**FE follow-up when shipped:** map it in `src/lib/api/content.ts` (`toGroup`); the panel shows again
-by itself.
+**FE follow-up when shipped:** map it in `src/lib/api/content.ts` (`toGroup`), then drop `whoForOf`
+from `src/lib/api/prototype-fill.ts`.
 
 ## B12 — Profile photo upload
 
@@ -202,7 +202,8 @@ PRD §6 and §13: a member's profile shows their tree level and Sunlight, and me
 
 **Ask:** add `sunlight` (int) to `GetMemberProfileViewModel` and the member search item.
 
-**Today:** the Sunlight number is hidden on `/u/{handle}` and in People results; the level shows.
+**Today:** `/u/{handle}`, People results and the tree tooltip show a prototype value inside the
+member's level range, marked as a sample (`src/lib/api/prototype-fill.ts`).
 
 **FE follow-up when shipped:** map it in `src/lib/api/members.ts` (`memberFromRef`) and
 `src/features/social/hooks.ts`.
@@ -216,8 +217,8 @@ PRD §11 (mentors): each suggested mentor shows what they can help with and how 
 **Ask:** add `helpsWith` (option codes) and `openPlaces` (int) to the `GET /matches/mentors` items,
 and `openPlaces` to the profile's `mentor` block.
 
-**Today:** the "Helps with" chips show only once the mentor's profile has been opened, and "Room for
-N more" is hidden.
+**Today:** mentor cards show "Helps with" from the mentor's journey (else a prototype mentor's
+topics) and the prototype's "Room for N more", marked as samples (`src/lib/api/prototype-fill.ts`).
 
 **FE follow-up when shipped:** `src/features/mentors/hooks.ts` and `src/features/social/hooks.ts`
 (drop `placesUnknown`).
@@ -229,7 +230,8 @@ PRD §16: an article shows "Last reviewed … · Next review due …". The `Arti
 
 **Ask:** add `nextReviewOn` (date) to the article view model (`GET /learn/articles/{id}`).
 
-**Today:** "Next review due" is hidden.
+**Today:** "Next review due" shows a year after the last review, marked as a sample
+(`src/lib/api/prototype-fill.ts`).
 
 **FE follow-up when shipped:** map it in `src/lib/api/articles.ts` (`toArticle`).
 
@@ -252,7 +254,8 @@ PRD §8: each group in the list shows "N members · N posts this week". `GroupLi
 
 **Ask:** add `postsThisWeek` to `GroupListItemViewModel` and `VisitorGroupViewModel`.
 
-**Today:** the weekly count is hidden wherever the answer doesn't carry it.
+**Today:** where the answer doesn't carry it, the prototype's count shows, marked as a sample
+(`src/lib/api/prototype-fill.ts`).
 
 **FE follow-up when shipped:** none beyond the mapping in `src/lib/api/content.ts`; the count shows
 again by itself.
@@ -264,7 +267,7 @@ actor by handle but sends no avatar.
 
 **Ask:** add `actorAvatarCode` (and the avatar colour from B1) to `NotificationViewModel`.
 
-**Today:** the row shows the notification's kind icon unless that member is already cached.
+**Today:** the row shows the member's default avatar from their handle and name.
 
 **FE follow-up when shipped:** `src/features/notifications/hooks.ts` (`toNotification`).
 
@@ -291,8 +294,9 @@ stories may be empty too.
 **Ask:** seed the launch content on staging: the six reviewed diagnosis articles (PRD §16) and the
 launch groups (PRD §8).
 
-**Today:** while a list answers empty, the web app shows the prototype's sample articles, groups and
-stories, marked "Sample" and read-only (`src/lib/api/samples.ts`). They disappear as soon as the API
+**Today:** while a list answers empty, the web app shows the prototype's sample articles, groups,
+stories and posts (an empty For you feed), and sample members for empty peer and mentor matches,
+marked "Sample" and read-only (`src/lib/api/samples.ts`). They disappear as soon as the API
 returns real items.
 
 **FE follow-up when shipped:** none; once launch content is live everywhere, delete the samples.

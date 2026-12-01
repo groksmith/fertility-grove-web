@@ -11,7 +11,7 @@ import { GroupCover } from "@/components/art/Brand";
 import { TreeArt } from "@/components/art/Tree";
 import { Person } from "@/components/common/Person";
 import { PostCard } from "@/components/common/PostCard";
-import { AvatarPicker, EmptyState, MoreOnScroll } from "@/components/shared";
+import { AvatarPicker, EmptyState, MoreOnScroll, SampleTag } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Dialog } from "@/components/ui/dialog";
@@ -117,14 +117,28 @@ function PeopleLikeYou() {
         <ul className="mt-3 space-y-4">
           {people.map(({ member, why }) => (
             <li key={member.id}>
-              <Person member={member} sub={why} size={36} />
-              <div className="mt-2 flex gap-2 pl-12">
+              {/* Who and why, with the quiet dismissal beside them; the three actions get
+                  their own row so they fit the side column without wrapping. */}
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Person member={member} sub={why} size={36} />
+                  {member.sample && <SampleTag className="mt-1.5 ml-12" />}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => socialService.notForMe(member.id)}
+                  className="press -mt-1 -mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+                >
+                  Not for me
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2 pl-12">
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => {
                     socialService.toggleFollow(member.id);
-                    toast(`Following ${displayName(member)}`);
+                    if (!member.sample) toast(`Following ${displayName(member)}`);
                   }}
                 >
                   Follow
@@ -139,13 +153,6 @@ function PeopleLikeYou() {
                 <LinkButton size="sm" variant="ghost" href={`/u/${member.handle}`}>
                   View
                 </LinkButton>
-                <button
-                  type="button"
-                  onClick={() => socialService.notForMe(member.id)}
-                  className="ml-auto text-[13px] text-muted hover:text-ink"
-                >
-                  Not for me
-                </button>
               </div>
             </li>
           ))}
@@ -184,7 +191,7 @@ function GroupsForYou({ limit = 3 }: { limit?: number }) {
               variant="secondary"
               onClick={() => {
                 groupService.toggleJoin(group.id);
-                toast(`Joined ${group.name}`);
+                if (!group.sample) toast(`Joined ${group.name}`);
               }}
             >
               Join

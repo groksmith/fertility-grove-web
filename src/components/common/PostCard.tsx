@@ -22,7 +22,7 @@ import { Menu } from "@/components/ui/dropdown-menu";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { displayName, person } from "@/features/auth";
-import { groupService } from "@/features/groups";
+import { groupOf, groupService } from "@/features/groups";
 import { allowsDownvote, collapsed, commentCount, postService } from "@/features/posts";
 import { socialService } from "@/features/social";
 import { useCopy } from "@/hooks/useCopy";
@@ -43,7 +43,7 @@ export function PostCard({
   const s = useStore();
   const router = useRouter();
   const author = person(s, post.authorId);
-  const group = s.groups.find((g) => g.id === post.groupId);
+  const group = groupOf(s, post.groupId);
   const [reveal, setReveal] = useState(false);
   const [report, setReport] = useState(false);
   const [, copy] = useCopy();
@@ -79,7 +79,7 @@ export function PostCard({
               variant="secondary"
               onClick={() => {
                 void groupService.toggleJoin(group.id);
-                toast(`Joined ${group.name}`);
+                if (!group.sample) toast(`Joined ${group.name}`);
               }}
             >
               Join group

@@ -10,6 +10,7 @@ import { PostVisibility } from "@/components/common/PostVisibility";
 import { ReportDialog, useResult } from "@/components/common/Safety";
 import {
   Avatar,
+  DetailSkeleton,
   EmptyState,
   SampleTag,
   SourceLabel,
@@ -27,7 +28,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { displayName, person } from "@/features/auth";
-import { groupService } from "@/features/groups";
+import { groupOf, groupService } from "@/features/groups";
 import {
   allowsDownvote,
   collapsed,
@@ -116,7 +117,7 @@ export default function PostPage() {
 
   const post = s.posts.find((p) => p.id === id);
   const loading = query.isPending && !post?.body;
-  const group = post && s.groups.find((g) => g.id === post.groupId);
+  const group = post && groupOf(s, post.groupId);
   const author = post && person(s, post.authorId);
   const visible =
     post &&
@@ -124,7 +125,7 @@ export default function PostPage() {
       post.status === "deleted" ||
       (post.status === "held" && post.authorId === "me"));
 
-  if (loading) return null;
+  if (loading) return <DetailSkeleton />;
   if (!post || !group || !author || !visible || s.blocked.includes(post.authorId)) {
     return (
       <EmptyState
@@ -381,7 +382,7 @@ export default function PostPage() {
                 size="sm"
                 onClick={() => {
                   groupService.toggleJoin(group.id);
-                  toast(`Joined ${group.name}`);
+                  if (!group.sample) toast(`Joined ${group.name}`);
                 }}
               >
                 Join group

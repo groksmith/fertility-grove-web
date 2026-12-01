@@ -18,7 +18,14 @@ import { Name, Person } from "@/components/common/Person";
 import { ReferFriend } from "@/components/common/ReferFriend";
 import { useSignOut } from "@/components/common/SignOut";
 import { Logo } from "@/components/icons/Logo";
-import { Avatar, AvatarPicker, FormField, HueSwatches, SampleTag } from "@/components/shared";
+import {
+  Avatar,
+  AvatarPicker,
+  FormField,
+  FormSkeleton,
+  HueSwatches,
+  SampleTag,
+} from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { Field } from "@/components/ui/field";
@@ -1056,8 +1063,8 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
             return (
               <li key={a.slug} className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-[15px] font-semibold">
-                    {a.title}
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
+                    <span className="min-w-0">{a.title}</span>
                     {a.sample && <SampleTag />}
                   </p>
                   <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
@@ -1186,7 +1193,7 @@ function OnboardingStep() {
     if (target) router.replace(target);
   }, [target, router]);
 
-  if (!ready || target) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!ready || target) return <FormSkeleton />;
   return <StepView key={step} step={step} preview={preview} />;
 }
 

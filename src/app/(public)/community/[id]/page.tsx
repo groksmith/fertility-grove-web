@@ -9,12 +9,13 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { GroupCover } from "@/components/art/Brand";
-import { ReadingFrame } from "@/components/common/AuthFrame";
+import { ReadingFrame, ReadingFrameSkeleton } from "@/components/common/AuthFrame";
 import { JoinBlock, PublicPostCard, useGuestAction } from "@/components/common/Guest";
-import { EmptyState, MoreOnScroll } from "@/components/shared";
+import { EmptyState, MoreOnScroll, SampleTag, SampleValue } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { usePublicFeed, usePublicGroup } from "@/features/posts";
+import { postsThisWeekOf, whoForOf } from "@/lib/api/prototype-fill";
 import { plural } from "@/lib/format";
 
 const DEFAULT_RULES =
@@ -29,7 +30,7 @@ export default function PublicGroupPage() {
   const feed = usePublicFeed(id);
   const data = query.data;
 
-  if (query.isPending) return null;
+  if (query.isPending) return <ReadingFrameSkeleton />;
   if (!data) {
     return (
       <ReadingFrame title="Fertility Grove">
@@ -49,6 +50,8 @@ export default function PublicGroupPage() {
 
   const { group } = data;
   const posts = feed.data?.items ?? data.posts;
+  const weekly = postsThisWeekOf(group);
+  const whoFor = whoForOf(group);
   return (
     <ReadingFrame title={group.name} lede={group.description}>
       <Link
@@ -61,26 +64,23 @@ export default function PublicGroupPage() {
         <GroupCover group={group} size={64} />
         <p className="tabular text-[15px] text-ink-soft">
           {group.type} group ·{" "}
-          <strong className="font-semibold text-ink">{plural(group.members, "member")}</strong>
-          {group.postsThisWeek !== undefined && (
-            <>
-              {" "}
-              ·{" "}
-              <strong className="font-semibold text-ink">
-                {plural(group.postsThisWeek, "post")}
-              </strong>{" "}
-              this week
-            </>
-          )}
+          <strong className="font-semibold text-ink">{plural(group.members, "member")}</strong> ·{" "}
+          <SampleValue sample={weekly.sample}>
+            <strong className="font-semibold text-ink">{plural(weekly.value, "post")}</strong> this
+            week
+          </SampleValue>
         </p>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* TODO(api): no "who it's for" on the public group yet (B11). */}
-        {group.whoFor && (
+        {/* TODO(api): B11. The prototype's line stands in while the group has none. */}
+        {whoFor.value && (
           <Panel className="p-5">
-            <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{group.whoFor}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
+              {whoFor.sample && <SampleTag />}
+            </div>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{whoFor.value}</p>
           </Panel>
         )}
         <Panel className="p-5">

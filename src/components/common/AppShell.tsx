@@ -36,8 +36,9 @@ import { TreeGlyph } from "@/components/art/Tree";
 import { CrisisWatch } from "@/components/common/Safety";
 import { useSignOut } from "@/components/common/SignOut";
 import { Logo, LogoOrange } from "@/components/icons/Logo";
-import { Avatar } from "@/components/shared";
+import { Avatar, ListSkeleton } from "@/components/shared";
 import { Menu } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/toast";
 import { COMMUNITIES } from "@/config/options";
 import { authService, displayName, meAsMember } from "@/features/auth";
@@ -610,6 +611,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <GuideButton />
       <CrisisWatch />
       <Toaster />
+    </div>
+  );
+}
+
+/** The shell while the session loads: the same rail, bar and column, the page as skeleton. */
+export function ShellSkeleton() {
+  return (
+    <div className="min-h-dvh bg-ground">
+      <div
+        aria-hidden
+        className="fixed inset-y-0 left-0 hidden w-[76px] border-r border-line bg-chrome lg:block xl:w-[248px]"
+      >
+        <div className="space-y-3 px-3 pt-6">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-10 w-full rounded-full" />
+          ))}
+        </div>
+      </div>
+      <div
+        aria-hidden
+        className="sticky top-0 h-[calc(52px+env(safe-area-inset-top))] shadow-[0_1px_0_var(--line)] lg:hidden"
+      />
+      <div className="px-4 pt-4 pb-28 sm:px-6 lg:ml-[76px] lg:px-10 lg:pt-9 xl:ml-[248px]">
+        <div className="mx-auto max-w-[1160px]">
+          <Skeleton className="mb-6 h-9 w-48 lg:mb-8" />
+          <ListSkeleton count={2} />
+        </div>
+      </div>
     </div>
   );
 }

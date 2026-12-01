@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CommentComposer, CommentItem } from "@/components/common/Comments";
-import { EmptyState } from "@/components/shared";
+import { DetailSkeleton, EmptyState } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { Segmented } from "@/components/ui/segmented";
@@ -25,7 +25,7 @@ export default function StoryPage() {
   const query = usePost(id ?? "", sort);
   const story = s.stories.find((x) => x.id === id);
 
-  if (!story && query.isPending) return null;
+  if (!story && query.isPending) return <DetailSkeleton />;
   if (!story || s.blocked.includes(story.authorId)) {
     return (
       <EmptyState

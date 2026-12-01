@@ -4,7 +4,7 @@
    is checked for crisis words again). The same form as sharing one. */
 
 import { useParams, useRouter } from "next/navigation";
-import { EmptyState, PageHeader } from "@/components/shared";
+import { EmptyState, FormSkeleton, PageHeader } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { usePost } from "@/features/posts";
@@ -18,7 +18,7 @@ export default function EditStoryPage() {
   const query = usePost(id ?? "");
   const story = useStore((s) => s.stories.find((x) => x.id === id));
 
-  if (!story && query.isPending) return null;
+  if (!story && query.isPending) return <FormSkeleton />;
   if (story?.authorId !== "me") {
     return (
       <EmptyState

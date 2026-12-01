@@ -67,6 +67,11 @@ export function feed(
       .filter((m) => !items.some((i) => i.post.id === m.post.id))
       .slice(0, 3);
     items = [...items, ...extra];
+    // Nothing in the feed yet: the prototype's sample posts stand in (lib/api/samples.ts) until
+    // the first real one arrives. Never under a filter, which asks about real posts.
+    if (!s.demo && !items.length && !opts.groups.length && !opts.types.length) {
+      items = base.filter((p) => p.sample).map((post) => ({ post }));
+    }
   }
   if (opts.groups.length) items = items.filter((i) => opts.groups.includes(i.post.groupId));
   if (opts.types.length) items = items.filter((i) => opts.types.includes(i.post.type));

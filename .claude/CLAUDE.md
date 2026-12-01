@@ -27,12 +27,19 @@ its collections, so the approved screens and their selectors read the same shape
 
 Three rules keep the approved prototype UI visible while the backend fills in:
 - **Samples while empty** (`src/lib/api/samples.ts`, B20): when an unfiltered catalogue list
-  (Learn articles, groups, success stories, the public feed) answers empty, the prototype's seed
-  items stand in, marked `sample: true`, tagged "Sample" (`SampleTag`) and **read-only**. Services
-  answer `sampleOnly(kind)` for them, and their slugs never go to the API (`isApiId`). Real items
-  replace them.
-- **Hide, don't fake:** a piece the API doesn't send yet (Sunlight of others, "Who it's for", next
-  review date…) is hidden, never shown blank or as 0, and gets a `B<n>`.
+  (Learn articles, groups, success stories, the public feed, the member's For you feed, peer,
+  mentor and group matches) answers empty, the prototype's seed items stand in, marked
+  `sample: true`, tagged "Sample" (`SampleTag`) and **read-only**. Services answer
+  `sampleOnly(kind)` for them, and their slugs never go to the API (`isApiId`); a sample post's
+  group resolves through `groupOf`. Real items replace them. Personal lists (messages,
+  notifications, the member's own posts, Sunlight history) never get samples.
+- **Prototype values while empty** (`src/lib/api/prototype-fill.ts`): a field the API doesn't send
+  yet (another member's Sunlight, "Who it's for", posts this week, a mentor's topics and places, an
+  article's next review date) shows the prototype's value, never hidden, blank or 0, and has a
+  `B<n>`. The helpers return `{ value, sample }`; a real API value always wins. A filled block gets
+  `SampleTag`, a filled inline count or date `SampleValue` (dotted underline + the sample note).
+  When the backend sends them, the PO asks for all of it to go at once: delete the module and its
+  call sites (grep `prototype-fill`).
 - **Offline demo:** a `/demo` persona sets `State.demo`. Every service then routes to its feature's
   `demo.ts` (the prototype's local behaviour) via `isDemo()`, selectors match locally, and no
   member-only request is made. Signing out leaves the demo; a real sign-in always uses the API.
@@ -247,8 +254,9 @@ Screens call a feature's hook for what they show (`useFeed(sort)`, `usePost(id)`
 store with `useStore` + selectors as before: `useCachedQuery` (`lib/api/query.ts`) merges each answer
 into the store (`lib/api/cache.ts`: `upsert`, `merge`, `replaceWhere`), so the approved screens didn't
 change. Services refresh what a write changed with `refresh(keys)` (`lib/api/query-client.ts`). A
-page whose data hasn't arrived renders nothing (not its "isn't available" state) while the query is
-pending. No `actions.ts`, no Server Actions: mutations go screen → service.
+page whose data hasn't arrived renders its skeleton (`DetailSkeleton`, `ListSkeleton`,
+`FormSkeleton`, `ReadingFrameSkeleton`, `ShellSkeleton`; `components/ui/skeleton.tsx`), never a blank
+screen and not its "isn't available" state, while the query is pending. No `actions.ts`, no Server Actions: mutations go screen → service.
 
 **Import conventions:**
 

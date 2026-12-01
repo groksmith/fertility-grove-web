@@ -5,7 +5,7 @@ import { upsert } from "@/lib/api/cache";
 import { withPosts, withThread } from "@/lib/api/content";
 import { apiPostType, contentStatus, minutesSince } from "@/lib/api/enums";
 import { useCachedPages, useCachedQuery } from "@/lib/api/query";
-import { isApiId } from "@/lib/api/samples";
+import { isApiId, withSamplePosts } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
 import { set } from "@/lib/mock-server";
 import type { Comment, Post } from "@/types/domain";
@@ -58,7 +58,12 @@ export function useFeed(
         groupIds: groups,
         types: types.map(apiPostType),
       }),
-    apply: (s, d) => withPosts(s, d.posts),
+    // An empty feed: the prototype's sample posts stand in (the `feed` selector shows them).
+    apply: (s, d, page) => {
+      const next = withPosts(s, d.posts);
+      const unfiltered = !groups.length && !types.length;
+      return unfiltered && page === 1 && d.totalCount === 0 ? withSamplePosts(next) : next;
+    },
   });
 }
 

@@ -7,7 +7,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AppShell } from "@/components/common/AppShell";
+import { AppShell, ShellSkeleton } from "@/components/common/AppShell";
 import { LevelUp } from "@/components/common/LevelUp";
 import { usePublicGroup, usePublicPost } from "@/features/posts";
 import { useHydrated, useStore } from "@/lib/mock-server";
@@ -57,7 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [ready, target, router]);
 
   if (!ready || target || (!s.signedIn && !target)) {
-    return <div className="min-h-dvh bg-ground" aria-busy="true" />;
+    return <ShellSkeleton />;
   }
 
   return (

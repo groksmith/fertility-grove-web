@@ -6,6 +6,7 @@ import { loadSession } from "@/features/auth";
 import { codeOf } from "@/lib/api/options";
 import { refresh } from "@/lib/api/query-client";
 import { attempt, crisisOf, fail, failure, ok, type Result } from "@/lib/api/result";
+import { sampleOnly } from "@/lib/api/samples";
 import { demoResult, get, isDemo, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { MSG } from "@/lib/rules/validation";
@@ -22,6 +23,8 @@ export const mentorService = {
   async request(mentorId: string, message: string, helpWith: string[]): Promise<Result> {
     if (isDemo()) return demoResult(demo.request(mentorId, message, helpWith));
     const s = get();
+    // A prototype sample mentor (lib/api/samples.ts): nothing about them goes to the API.
+    if (s.members.some((m) => m.id === mentorId && m.sample)) return sampleOnly("member");
     if (s.me.status === "unconfirmed") return fail(MSG.unconfirmed(s.me.email), "unconfirmed");
     if (!message.trim()) return fail(MSG.mentorMessage);
     const handle = s.members.find((m) => m.id === mentorId)?.handle ?? mentorId;

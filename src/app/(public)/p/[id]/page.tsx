@@ -10,7 +10,7 @@
 import { Bookmark, Reply, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ReadingFrame } from "@/components/common/AuthFrame";
+import { ReadingFrame, ReadingFrameSkeleton } from "@/components/common/AuthFrame";
 import { JoinBlock, PublicByline, useGuestAction } from "@/components/common/Guest";
 import { EmptyState, SampleTag, SourceLabel, TypeChip, VoteControl } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
@@ -26,7 +26,7 @@ export default function PublicPostPage() {
   const query = usePublicPost(id);
   const item = query.data;
 
-  if (query.isPending) return null;
+  if (query.isPending) return <ReadingFrameSkeleton />;
   if (!item) {
     return (
       <ReadingFrame title="Fertility Grove">

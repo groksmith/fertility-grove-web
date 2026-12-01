@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { signedOut } from "@/lib/mock-server";
-import { isApiId, withSampleGroups, withSamples } from "./samples";
+import { isApiId, sampleGroup, withSampleGroups, withSamplePosts, withSamples } from "./samples";
 
 const UUID = "11111111-1111-4111-8111-111111111111";
 
@@ -33,6 +33,17 @@ describe("prototype samples", () => {
     const real = { ...s, groups: [...s.groups, { ...s.groups[0]!, id: UUID, sample: undefined }] };
     const back = withSampleGroups(real, true);
     expect(back.groups.map((g) => g.id)).toEqual([UUID]);
-    expect(back.posts.some((p) => p.sample)).toBe(false);
+    // The sample posts stay for an empty feed, and still name their group.
+    const post = back.posts.find((p) => p.sample);
+    expect(post && sampleGroup(post.groupId)?.sample).toBe(true);
+  });
+
+  it("adds the sample posts once, with their authors, and never resolves an API id", () => {
+    const s = withSamplePosts(signedOut());
+    expect(s.posts.length).toBeGreaterThan(0);
+    expect(s.posts.every((p) => p.sample && p.authorId !== "me")).toBe(true);
+    expect(s.posts.every((p) => s.members.some((m) => m.id === p.authorId))).toBe(true);
+    expect(withSamplePosts(s)).toBe(s);
+    expect(sampleGroup(UUID)).toBeUndefined();
   });
 });

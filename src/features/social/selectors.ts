@@ -13,11 +13,21 @@ export const peopleMatches = (s: State, limit = 5): { member: Member; why: strin
         exclude: [...s.blocked, ...s.notForMe, ...s.following],
         limit,
       })
-    : (s.matchedPeers ?? [])
-        .filter((p) => !s.blocked.includes(p.id) && !s.notForMe.includes(p.id))
-        .filter((p) => !s.following.includes(p.id))
-        .flatMap((p) => {
-          const member = s.members.find((m) => m.id === p.id);
-          return member ? [{ member, why: p.why }] : [];
-        })
-        .slice(0, limit);
+    : s.matchedPeers?.length === 0
+      ? // No matches yet: the sample members stand in, matched here (lib/api/samples.ts).
+        matchPeople(
+          journey(s),
+          s.members.filter((m) => m.sample),
+          {
+            exclude: [...s.blocked, ...s.notForMe, ...s.following],
+            limit,
+          },
+        )
+      : (s.matchedPeers ?? [])
+          .filter((p) => !s.blocked.includes(p.id) && !s.notForMe.includes(p.id))
+          .filter((p) => !s.following.includes(p.id))
+          .flatMap((p) => {
+            const member = s.members.find((m) => m.id === p.id);
+            return member ? [{ member, why: p.why }] : [];
+          })
+          .slice(0, limit);

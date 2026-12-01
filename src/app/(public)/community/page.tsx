@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ReadingFrame } from "@/components/common/AuthFrame";
 import { JoinBlock, PublicPostCard, useGuestAction } from "@/components/common/Guest";
-import { EmptyState, MoreOnScroll } from "@/components/shared";
+import { EmptyState, ListSkeleton, MoreOnScroll } from "@/components/shared";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { usePublicFeed, usePublicGroups } from "@/features/posts";
@@ -39,7 +39,9 @@ export default function CommunityPage() {
             ))}
           </Select>
         </Field>
-        <p className="tabular pb-2 text-[14px] text-muted">{plural(items.length, "post")}</p>
+        {!feed.isPending && (
+          <p className="tabular pb-2 text-[14px] text-muted">{plural(items.length, "post")}</p>
+        )}
       </div>
       {groupId && (
         <Link
@@ -50,7 +52,11 @@ export default function CommunityPage() {
         </Link>
       )}
 
-      {items.length === 0 ? (
+      {feed.isPending ? (
+        <div className="mt-6">
+          <ListSkeleton count={2} />
+        </div>
+      ) : items.length === 0 ? (
         <div className="mt-6">
           <EmptyState
             art="sprout"

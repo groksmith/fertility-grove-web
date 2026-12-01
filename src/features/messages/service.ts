@@ -1,5 +1,6 @@
 import { refresh } from "@/lib/api/query-client";
 import { crisisOf, fail, failure, ok, type Result } from "@/lib/api/result";
+import { sampleOnly } from "@/lib/api/samples";
 import { demoResult, get, isDemo, set, uid } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { detectCrisis } from "@/lib/rules/crisis";
@@ -59,6 +60,8 @@ export const messageService = {
   async start(memberId: string, body: string, attachedPostId?: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.start(memberId, body, attachedPostId));
     const s = get();
+    // A prototype sample member (lib/api/samples.ts): nothing about them goes to the API.
+    if (s.members.some((m) => m.id === memberId && m.sample)) return sampleOnly("member");
     if (s.me.status === "unconfirmed") return fail(MSG.unconfirmed(s.me.email), "unconfirmed");
     const existing = s.conversations.find((c) => c.memberId === memberId && c.kind !== "support");
     if (existing) {

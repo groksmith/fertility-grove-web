@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Spot } from "@/components/art/Scenes";
 import { AuthFrame } from "@/components/common/AuthFrame";
+import { FormSkeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { authService } from "@/features/auth";
@@ -29,7 +30,13 @@ export default function PartnerInvitePage() {
   const invite = query.data;
   const name = invite?.inviterFirstName || "Your partner";
 
-  if (query.isPending) return <div className="min-h-dvh bg-ground" aria-busy="true" />;
+  if (query.isPending) {
+    return (
+      <div className="min-h-dvh bg-ground">
+        <FormSkeleton />
+      </div>
+    );
+  }
 
   if (!invite) {
     return (

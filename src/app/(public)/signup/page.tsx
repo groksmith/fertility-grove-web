@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthFrame, GoogleMark } from "@/components/common/AuthFrame";
-import { FormField } from "@/components/shared";
+import { FormField, FormSkeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
@@ -83,7 +83,13 @@ export default function SignupPage() {
     setCheck({ email: values.email.trim(), duplicate: !!r.duplicate });
   });
 
-  if (!hydrated || status.loading) return <div className="min-h-dvh bg-ground" />;
+  if (!hydrated || status.loading) {
+    return (
+      <div className="min-h-dvh bg-ground">
+        <FormSkeleton />
+      </div>
+    );
+  }
 
   if (check) {
     return (

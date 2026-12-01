@@ -3,6 +3,7 @@
 import { badgesOf, memberFromRef, mergeMembers } from "@/lib/api/members";
 import { labelsOf, pronounsText } from "@/lib/api/options";
 import { useCachedQuery } from "@/lib/api/query";
+import { withSampleMembers } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
 import { type State, useStore } from "@/lib/mock-server";
 import type { Member } from "@/types/domain";
@@ -64,7 +65,9 @@ function withProfile(s: State, d: MemberProfileDto): State {
 /** GET /members/{handle}. A profile that isn't available marks the member unavailable. */
 export function useMember(handle: string) {
   // A prototype sample member's handle never goes to the API.
-  const sample = useStore((s) => s.members.some((m) => m.handle === handle && m.sample));
+  const sample = useStore((s) =>
+    s.members.some((m) => m.sample && (m.handle === handle || m.id === handle)),
+  );
   return useCachedQuery({
     queryKey: socialKeys.member(handle),
     queryFn: async () => {
@@ -104,13 +107,20 @@ export function usePeerMatches(enabled = true) {
   return useCachedQuery({
     queryKey: socialKeys.peers,
     queryFn: socialApi.peers,
-    apply: (s, d) => ({
-      ...s,
-      members: mergeMembers(s.members, d.peers),
-      matchedPeers: d.peers
-        .filter((p) => !p.isFollowing)
-        .map((p) => ({ id: p.handle || `gone:${p.memberId}`, why: p.reason ?? "Similar journey" })),
-    }),
+    apply: (s, d) => {
+      const next: State = {
+        ...s,
+        members: mergeMembers(s.members, d.peers),
+        matchedPeers: d.peers
+          .filter((p) => !p.isFollowing)
+          .map((p) => ({
+            id: p.handle || `gone:${p.memberId}`,
+            why: p.reason ?? "Similar journey",
+          })),
+      };
+      // No matches yet: the sample members stand in (`peopleMatches` matches them).
+      return d.peers.length ? next : withSampleMembers(next);
+    },
     staleTime: 5 * 60_000,
     enabled,
   });

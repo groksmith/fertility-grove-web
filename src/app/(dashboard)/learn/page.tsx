@@ -14,6 +14,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
 import { EmptyState, MoreOnScroll, PageHeader, SampleTag } from "@/components/shared";
 import { Panel } from "@/components/ui/panel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { articleCover, useArticles, useRecommendedArticles } from "@/features/learn";
 import { searchSchema } from "@/features/search";
 import { labelsOf, listCodes } from "@/lib/api/options";
@@ -167,7 +168,16 @@ export default function LearnPage() {
               Clear
             </button>
           </div>
-          {!samples && filtered.isPending ? null : results.length ? (
+          {!samples && filtered.isPending ? (
+            <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <span className="sr-only" role="status">
+                Loading
+              </span>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-56 rounded-[20px]" />
+              ))}
+            </div>
+          ) : results.length ? (
             <>
               <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {results.map((a) => (
@@ -229,7 +239,7 @@ export default function LearnPage() {
                         />
                       </span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-ink">
                           {a.diagnosis === "Unexplained" ? "Unexplained infertility" : a.diagnosis}
                           {a.sample && <SampleTag />}
                         </span>

@@ -42,6 +42,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import {
@@ -185,29 +186,33 @@ function Account({ s }: { s: State }) {
           Edit profile
         </LinkButton>
       </div>
+      {/* The two fields side by side from `sm`, stacked on a phone; the button sits under them,
+          as in the password form below, so an error under either field never shifts it. */}
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="space-y-4"
         onSubmit={emailForm.handleSubmit(({ email, currentPassword }) =>
           emailSaved(email, currentPassword),
         )}
       >
-        <FormField
-          form={emailForm}
-          name="email"
-          kind="email"
-          label="New email"
-          className="min-w-0 flex-1 sm:max-w-md"
-          autoCapitalize="none"
-          autoComplete="email"
-        />
-        <FormField
-          form={emailForm}
-          name="currentPassword"
-          kind="password"
-          label="Current password"
-          className="min-w-0 flex-1 sm:max-w-md"
-          autoComplete="current-password"
-        />
+        <div className="grid max-w-2xl grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          <FormField
+            form={emailForm}
+            name="email"
+            kind="email"
+            label="New email"
+            className="min-w-0"
+            autoCapitalize="none"
+            autoComplete="email"
+          />
+          <FormField
+            form={emailForm}
+            name="currentPassword"
+            kind="password"
+            label="Current password"
+            className="min-w-0"
+            autoComplete="current-password"
+          />
+        </div>
         <Button type="submit" variant="secondary">
           Change email
         </Button>
@@ -871,6 +876,7 @@ function Data({ s }: { s: State }) {
       title="Download my data"
       description="A JSON and HTML copy of everything you've shared. We email you when it's ready; the link works for 7 days after you sign in again."
     >
+      {status === null && <Skeleton className="h-11 w-44 rounded-full" />}
       {status === "none" && (
         <Button variant="secondary" onClick={() => settingsService.requestExport()}>
           <Download size={16} /> Request my data

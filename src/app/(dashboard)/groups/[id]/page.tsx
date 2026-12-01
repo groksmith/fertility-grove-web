@@ -13,7 +13,14 @@ import { useState } from "react";
 import { GroupCover, groupHue } from "@/components/art/Brand";
 import { Spot } from "@/components/art/Scenes";
 import { PostCard } from "@/components/common/PostCard";
-import { Avatar, EmptyState, MoreOnScroll, SampleTag } from "@/components/shared";
+import {
+  Avatar,
+  DetailSkeleton,
+  EmptyState,
+  MoreOnScroll,
+  SampleTag,
+  SampleValue,
+} from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Menu } from "@/components/ui/dropdown-menu";
@@ -23,6 +30,7 @@ import { toast } from "@/components/ui/toast";
 import { POST_TYPES } from "@/config/options";
 import {
   groupMatches,
+  groupOf,
   groupService,
   useGroup,
   useGroupMatches,
@@ -30,6 +38,7 @@ import {
 } from "@/features/groups";
 import { articleCover, readingFor } from "@/features/learn";
 import { commentCount, score, useGroupPosts, visiblePosts } from "@/features/posts";
+import { postsThisWeekOf, whoForOf } from "@/lib/api/prototype-fill";
 import { isApiId } from "@/lib/api/samples";
 import { useStore } from "@/lib/mock-server";
 import type { Member, PostType } from "@/types/domain";
@@ -48,9 +57,9 @@ export default function GroupPage() {
   const list = useGroups(!isApiId(id));
   const postPages = useGroupPosts(id, sort, groupQuery.data?.canReadPosts !== false);
   useGroupMatches("GroupsPage");
-  const group = s.groups.find((g) => g.id === id);
+  const group = groupOf(s, id);
 
-  if (!group && (isApiId(id) ? groupQuery.isPending : list.isPending)) return null;
+  if (!group && (isApiId(id) ? groupQuery.isPending : list.isPending)) return <DetailSkeleton />;
   if (!group || group.status === "draft" || groupQuery.data === null) {
     return (
       <EmptyState
@@ -71,6 +80,8 @@ export default function GroupPage() {
   const archived = group.status === "archived";
   const locked = group.readAccess === "members-only" && !joined;
   const hue = groupHue(group);
+  const weekly = postsThisWeekOf(group);
+  const whoFor = whoForOf(group);
   const match = groupMatches(s, 16).find(
     (m) => m.group.id === group.id && m.why !== "Popular in the grove",
   );
@@ -142,7 +153,7 @@ export default function GroupPage() {
 
   const join = () => {
     groupService.toggleJoin(group.id);
-    toast(`Joined ${group.name}`);
+    if (!group.sample) toast(`Joined ${group.name}`);
   };
 
   return (
@@ -171,14 +182,11 @@ export default function GroupPage() {
                 {group.type} group
               </span>
               ·<strong className="font-semibold text-ink">{group.members.toLocaleString()}</strong>{" "}
-              {group.members === 1 ? "member" : "members"}
-              {group.postsThisWeek !== undefined && (
-                <>
-                  {" "}
-                  ·<strong className="font-semibold text-ink">{group.postsThisWeek}</strong>{" "}
-                  {group.postsThisWeek === 1 ? "post" : "posts"} this week
-                </>
-              )}
+              {group.members === 1 ? "member" : "members"} ·
+              <SampleValue sample={weekly.sample}>
+                <strong className="font-semibold text-ink">{weekly.value}</strong>{" "}
+                {weekly.value === 1 ? "post" : "posts"} this week
+              </SampleValue>
               {group.readAccess === "members-only" && (
                 <span className="inline-flex items-center gap-1">
                   · <Lock size={12} aria-hidden /> Members-only
@@ -348,8 +356,8 @@ export default function GroupPage() {
             )}
           </div>
           <aside className="space-y-4">
-            {/* TODO(api): GET /groups/{id} has no "who it's for" yet (B11); the panel waits for it. */}
-            {group.whoFor && (
+            {/* TODO(api): B11. The prototype's line stands in while the group has none. */}
+            {whoFor.value && (
               <Panel
                 className="relative overflow-hidden border-transparent p-5"
                 style={{ background: `var(--${hue}-50)` }}
@@ -362,8 +370,11 @@ export default function GroupPage() {
                   height={58}
                   className="pointer-events-none absolute -top-2 -right-4"
                 />
-                <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{group.whoFor}</p>
+                <div className="flex flex-wrap items-center gap-2 pr-16">
+                  <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
+                  {whoFor.sample && <SampleTag />}
+                </div>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{whoFor.value}</p>
               </Panel>
             )}
             <Panel className="p-5">

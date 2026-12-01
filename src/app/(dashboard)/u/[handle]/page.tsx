@@ -12,7 +12,15 @@ import { Controller, useForm } from "react-hook-form";
 import { TreeArt } from "@/components/art/Tree";
 import { PostCard } from "@/components/common/PostCard";
 import { ReportDialog, useResult } from "@/components/common/Safety";
-import { Avatar, BadgeChip, EmptyState, FormField, SampleTag } from "@/components/shared";
+import {
+  Avatar,
+  BadgeChip,
+  DetailSkeleton,
+  EmptyState,
+  FormField,
+  SampleTag,
+  SampleValue,
+} from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Dialog } from "@/components/ui/dialog";
@@ -20,10 +28,12 @@ import { Menu } from "@/components/ui/dropdown-menu";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { displayName } from "@/features/auth";
+import { groupOf } from "@/features/groups";
 import { mentorRequestSchema, mentorService, useMentorships } from "@/features/mentors";
 import { messageService } from "@/features/messages";
 import { visiblePosts } from "@/features/posts";
 import { socialService, useMember } from "@/features/social";
+import { sunlightOf } from "@/lib/api/prototype-fill";
 import { useStore } from "@/lib/mock-server";
 import { MSG } from "@/lib/rules/validation";
 import type { Member } from "@/types/domain";
@@ -120,7 +130,7 @@ export default function MemberPage() {
   }, [isMe, router]);
 
   if (isMe) return null;
-  if (query.isPending && !member?.followers && !member?.sample) return null;
+  if (query.isPending && !member?.followers && !member?.sample) return <DetailSkeleton />;
   if (!member || member.unavailable || s.blocked.includes(member.id)) {
     return (
       <EmptyState
@@ -146,10 +156,11 @@ export default function MemberPage() {
   const posts = visiblePosts(s)
     .filter((p) => p.authorId === member.id)
     .filter((p) => {
-      const g = s.groups.find((x) => x.id === p.groupId);
+      const g = groupOf(s, p.groupId);
       return g?.readAccess === "any" || s.joined.includes(p.groupId);
     });
   const name = displayName(member);
+  const sunlight = sunlightOf(member);
   const conv = s.conversations.find((c) => c.memberId === member.id);
 
   return (
@@ -313,11 +324,12 @@ export default function MemberPage() {
             </div>
             <div className="p-5">
               <p className="serif text-[26px] leading-none">{member.level}</p>
-              {member.sunlight !== undefined && (
-                <p className="tabular mt-1 text-[14px] text-muted">
-                  {member.sunlight.toLocaleString()} Sunlight
-                </p>
-              )}
+              {/* TODO(api): B13. A value in their level's range stands in until the API says. */}
+              <p className="tabular mt-1 text-[14px] text-muted">
+                <SampleValue sample={sunlight.sample}>
+                  {sunlight.value.toLocaleString()} Sunlight
+                </SampleValue>
+              </p>
             </div>
           </Panel>
         )}

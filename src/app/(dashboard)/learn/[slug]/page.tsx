@@ -9,7 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { GroupCover } from "@/components/art/Brand";
-import { EmptyState, SampleTag } from "@/components/shared";
+import { DetailSkeleton, EmptyState, SampleTag, SampleValue } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
@@ -22,6 +22,7 @@ import {
   sectionId,
   useArticle,
 } from "@/features/learn";
+import { nextReviewOf } from "@/lib/api/prototype-fill";
 import { isApiId } from "@/lib/api/samples";
 import { hueInk } from "@/lib/hue";
 import { useStore } from "@/lib/mock-server";
@@ -41,7 +42,7 @@ export default function ArticlePage() {
   const groups = useStore((s) => s.groups);
   const joined = useStore((s) => s.joined);
 
-  if (!a && isApiId(slug) && query.isPending) return null;
+  if (!a && isApiId(slug) && query.isPending) return <DetailSkeleton />;
   if (!a) {
     return (
       <EmptyState
@@ -53,6 +54,7 @@ export default function ArticlePage() {
     );
   }
 
+  const nextReview = nextReviewOf(a);
   const related = a.relatedGroups.map((id) => groups.find((g) => g.id === id)).filter(Boolean);
   const ask = `/guide?q=${encodeURIComponent(`Tell me more about ${a.title.toLowerCase()}`)}`;
 
@@ -104,8 +106,15 @@ export default function ArticlePage() {
               </p>
               <p className="mt-1 text-[14px] text-muted">
                 Last reviewed {a.lastReviewed}
-                {/* TODO(api): articles have no next review date yet. */}
-                {a.nextReview && <> · Next review due {a.nextReview}</>}
+                {/* TODO(api): B15. A year after the last review stands in until the API says. */}
+                {nextReview.value && (
+                  <>
+                    {" · "}
+                    <SampleValue sample={nextReview.sample}>
+                      Next review due {nextReview.value}
+                    </SampleValue>
+                  </>
+                )}
               </p>
 
               <div className="mt-8 max-w-[66ch] space-y-8">
@@ -236,7 +245,7 @@ export default function ArticlePage() {
                           variant="secondary"
                           onClick={() => {
                             groupService.toggleJoin(g.id);
-                            toast(`Joined ${g.name}`);
+                            if (!g.sample) toast(`Joined ${g.name}`);
                           }}
                         >
                           Join

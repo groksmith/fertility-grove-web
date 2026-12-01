@@ -4,6 +4,7 @@ import { daysSince } from "@/lib/api/enums";
 import { badgesOf, mergeMembers } from "@/lib/api/members";
 import { labelsOf } from "@/lib/api/options";
 import { useCachedQuery } from "@/lib/api/query";
+import { withSampleMembers } from "@/lib/api/samples";
 import type { MentorRequest, MentorRequestStatus } from "@/types/domain";
 import { type MentorshipDto, mentorsApi } from "./api";
 
@@ -63,7 +64,7 @@ export function useMentorMatches(enabled = true) {
     queryFn: mentorsApi.matches,
     apply: (s, d) => {
       const members = mergeMembers(s.members, d.mentors);
-      return {
+      const next = {
         ...s,
         wantsMentorMatches: d.wantsMentor,
         members: members.map((m) => {
@@ -91,6 +92,8 @@ export function useMentorMatches(enabled = true) {
           why: x.reason ?? "Similar journey",
         })),
       };
+      // No matches yet: the sample mentors stand in (`mentorMatches` matches them).
+      return d.mentors.length ? next : withSampleMembers(next);
     },
     enabled,
     staleTime: 5 * 60_000,

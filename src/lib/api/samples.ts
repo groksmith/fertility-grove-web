@@ -8,7 +8,7 @@ import { GROUPS } from "@/lib/mock-server/seed/groups";
 import { MEMBERS } from "@/lib/mock-server/seed/members";
 import { COMMENTS, POSTS, STORIES } from "@/lib/mock-server/seed/posts";
 import { notice } from "@/lib/notice";
-import type { Post } from "@/types/domain";
+import type { Group, Post } from "@/types/domain";
 import { fail, type Result } from "./result";
 
 /** API ids are UUIDs; the samples use the prototype's slugs ("endometriosis", "g-ivf"). */
@@ -57,28 +57,35 @@ const notMine = (p: { authorId: string }) => p.authorId !== "me";
 export function withSampleGroups(s: State, apiHasGroups: boolean): State {
   const real = s.groups.filter((g) => !g.sample);
   if (apiHasGroups || real.length) {
-    if (!s.groups.some((g) => g.sample)) return s;
-    return {
-      ...s,
-      groups: real,
-      posts: s.posts.filter((p) => !p.sample || !p.groupId || isApiId(p.groupId)),
-      comments: s.comments.filter(
-        (c) => isApiId(c.postId) || s.stories.some((x) => x.id === c.postId),
-      ),
-    };
+    // The sample posts stay: an empty feed still shows them (`withSamplePosts`), each naming
+    // its group through `sampleGroup`.
+    return s.groups.some((g) => g.sample) ? { ...s, groups: real } : s;
   }
   if (s.groups.some((g) => g.sample)) return s;
+  return withSamplePosts({ ...s, groups: [...real, ...GROUPS.map(mark)] });
+}
+
+/** The prototype's posts, with their comments and authors: the sample groups' posts, and what an
+    empty feed shows (the `feed` selector falls back to them). Added once; they stay read-only. */
+export function withSamplePosts(s: State): State {
+  if (s.posts.some((p) => p.sample)) return s;
   const posts: Post[] = POSTS.filter((p) => notMine(p) && p.status === "published").map(mark);
   const ids = new Set(posts.map((p) => p.id));
   return withSampleMembers({
     ...s,
-    groups: [...real, ...GROUPS.map(mark)],
     posts: [...s.posts.filter((p) => !ids.has(p.id)), ...posts],
     comments: [
       ...s.comments.filter((c) => !ids.has(c.postId)),
       ...COMMENTS.filter((c) => ids.has(c.postId) && notMine(c)),
     ],
   });
+}
+
+/** A sample post's group by its slug, once real groups have replaced the sample ones. */
+export function sampleGroup(id: string): Group | undefined {
+  if (isApiId(id)) return undefined;
+  const g = GROUPS.find((x) => x.id === id);
+  return g && mark(g);
 }
 
 /** The prototype's success stories while GET /success-stories is empty. */
@@ -91,8 +98,9 @@ export function withSampleStories(s: State, apiHasStories: boolean): State {
   return withSampleMembers({ ...s, stories: [...real, ...STORIES.filter(notMine).map(mark)] });
 }
 
-/** The sample authors, for the sample posts and stories to name (the team account excepted). */
-function withSampleMembers(s: State): State {
+/** The sample members: the sample posts' and stories' authors, and who an empty peer or mentor
+    match list suggests (the team account excepted). */
+export function withSampleMembers(s: State): State {
   const have = new Set(s.members.map((m) => m.id));
   return {
     ...s,

@@ -2,6 +2,7 @@
 
 import { upsert } from "@/lib/api/cache";
 import { minutesSince, treeLevel } from "@/lib/api/enums";
+import { memberFromRef } from "@/lib/api/members";
 import { PAGE_SIZE, type Paged, useCachedPages, useCachedQuery } from "@/lib/api/query";
 import { httpClient } from "@/lib/http";
 import type { Notification, NotificationKind } from "@/types/domain";
@@ -93,8 +94,18 @@ export function useNotifications() {
       ),
     apply: (s, d, page) => {
       const fresh = d.notifications.map(toNotification);
+      // TODO(api): B18. The row shows who acted; until the API sends their avatar, someone not
+      // cached yet gets the default avatar from their handle and name (never overwriting one).
+      const known = new Set(s.members.map((m) => m.id));
+      const actors = d.notifications
+        .filter((n) => n.actorHandle && !known.has(n.actorHandle))
+        .map((n) => memberFromRef({ handle: n.actorHandle, displayName: n.actorDisplayName }));
       return {
         ...s,
+        members: [
+          ...s.members,
+          ...actors.filter((m, i) => actors.findIndex((x) => x.id === m.id) === i),
+        ],
         // Page 1 starts the list again; later pages add older ones.
         notifications: page === 1 ? fresh : upsert(s.notifications, fresh),
         unreadNotificationCount: d.unreadCount,

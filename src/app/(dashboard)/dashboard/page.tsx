@@ -28,6 +28,7 @@ import {
   FormField,
   HueSwatches,
   MoreOnScroll,
+  SampleValue,
   TypeChip,
   useUnsavedGuard,
 } from "@/components/shared";
@@ -67,6 +68,7 @@ import {
 import { socialService } from "@/features/social";
 import { minutesSince } from "@/lib/api/enums";
 import { memberFromRef } from "@/lib/api/members";
+import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural, timeAgo } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
@@ -1046,9 +1048,10 @@ function GroupsTab() {
                   </Link>
                   <p className="tabular truncate text-[13px] text-muted">
                     {plural(g.members, "member")}
-                    {g.postsThisWeek !== undefined && (
-                      <> · {plural(g.postsThisWeek, "post")} this week</>
-                    )}
+                    {" · "}
+                    <SampleValue sample={postsThisWeekOf(g).sample}>
+                      {plural(postsThisWeekOf(g).value, "post")} this week
+                    </SampleValue>
                     {yours > 0 && <> · {plural(yours, "post")} from you</>}
                     {muted && " · Muted"}
                   </p>

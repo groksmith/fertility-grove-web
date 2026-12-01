@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ReadingFrame } from "@/components/common/AuthFrame";
+import { ReadingFrame, ReadingFrameSkeleton } from "@/components/common/AuthFrame";
 import { JoinBlock } from "@/components/common/Guest";
 import { EmptyState, SampleTag } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export default function LibraryArticlePage() {
   const { id } = useParams<{ id: string }>();
   const query = usePublicArticle(id ?? "");
 
-  if (query.isPending) return null;
+  if (query.isPending) return <ReadingFrameSkeleton />;
   const data = query.data;
   if (!data) {
     return (

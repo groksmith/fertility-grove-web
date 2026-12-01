@@ -7,6 +7,7 @@ import Link from "next/link";
 import { TreeGlyph } from "@/components/art/Tree";
 import { Avatar, BadgeChip } from "@/components/shared";
 import { displayName } from "@/features/auth";
+import { sunlightOf } from "@/lib/api/prototype-fill";
 import type { Member } from "@/types/domain";
 
 /** "Annie M. · she/her" with the tree glyph, linked to the profile. */
@@ -42,11 +43,7 @@ export function Name({
         )}
         {!team && (
           <span
-            title={
-              member.sunlight === undefined
-                ? member.level
-                : `${member.level} · ${member.sunlight.toLocaleString()} Sunlight`
-            }
+            title={`${member.level} · ${sunlightOf(member).value.toLocaleString()} Sunlight`}
             className="inline-flex shrink-0"
           >
             <TreeGlyph level={member.level} />

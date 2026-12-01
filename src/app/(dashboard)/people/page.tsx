@@ -10,10 +10,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Name } from "@/components/common/Person";
-import { Avatar, EmptyState, PageHeader } from "@/components/shared";
+import { Avatar, EmptyState, PageHeader, SampleValue } from "@/components/shared";
 import { Panel } from "@/components/ui/panel";
 import { searchSchema } from "@/features/search";
 import { useMemberSearch } from "@/features/social";
+import { sunlightOf } from "@/lib/api/prototype-fill";
 import { useStore } from "@/lib/mock-server";
 
 function Results() {
@@ -88,12 +89,11 @@ function Results() {
                     <Name member={m} link={false} />
                     <p className="text-[13px] text-muted">
                       @{m.handle} · {m.level}
-                      {m.sunlight !== undefined && (
-                        <>
-                          {" "}
-                          · <span className="tabular">{m.sunlight.toLocaleString()}</span> Sunlight
-                        </>
-                      )}
+                      {" · "}
+                      <SampleValue sample={sunlightOf(m).sample}>
+                        <span className="tabular">{sunlightOf(m).value.toLocaleString()}</span>{" "}
+                        Sunlight
+                      </SampleValue>
                     </p>
                   </div>
                 </Link>
