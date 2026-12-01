@@ -9,13 +9,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Search } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { EmptyState, PageHeader } from "@/components/shared";
+import { EmptyState, MoreOnScroll, PageHeader, SampleTag } from "@/components/shared";
 import { Panel } from "@/components/ui/panel";
-import { ARTICLES, articleCover } from "@/features/learn";
+import { Skeleton } from "@/components/ui/skeleton";
+import { articleCover, useArticles, useRecommendedArticles } from "@/features/learn";
 import { searchSchema } from "@/features/search";
+import { labelsOf, listCodes } from "@/lib/api/options";
 import { useStore } from "@/lib/mock-server";
 import type { Article } from "@/types/domain";
 
@@ -36,6 +38,7 @@ function ArticleTile({ a, why }: { a: Article; why?: string }) {
         />
       </span>
       <span className="flex flex-1 flex-col p-5">
+        {a.sample && <SampleTag className="mb-2 self-start" />}
         {why && <span className="text-[13px] font-semibold text-green-ink">{why}</span>}
         <span
           className={`${why ? "mt-1" : ""} text-[17px] leading-snug font-semibold text-ink group-hover:underline`}
@@ -56,46 +59,71 @@ function ArticleTile({ a, why }: { a: Article; why?: string }) {
 export default function LearnPage() {
   const me = useStore((s) => s.me);
   const saved = useStore((s) => s.savedArticles);
+  const ARTICLES = useStore((s) => s.articles);
+  const picks = useStore((s) => s.recommendedArticles);
   // Search as you type: the form only holds the query; Enter does nothing more.
   const form = useForm({ resolver: zodResolver(searchSchema), defaultValues: { q: "" } });
   const q = useWatch({ control: form.control, name: "q" });
   const [topic, setTopic] = useState<string | null>(null);
+  // GET /learn/articles: the library, the search as you type and a topic, filtered on the server
+  // and loaded page by page; and GET /learn/recommended.
+  const library = useArticles();
+  const term = q.trim();
+  const filtered = useArticles(term ? { search: term } : { topic: topic ?? undefined });
+  useRecommendedArticles();
+  const idsOf = (data: typeof filtered.data) =>
+    (data?.pages ?? []).flatMap((p) => p.articles.map((a) => a.id));
 
-  const recommended = useMemo(() => {
-    if (!me.healthConsent) return [];
-    return ARTICLES.filter(
-      (a) =>
-        a.diagnoses.some((d) => me.diagnoses.includes(d)) ||
-        a.stages.some((st) => me.stages.includes(st)),
-    )
-      .sort(
-        (a, b) =>
-          Number(b.diagnoses.some((d) => me.diagnoses.includes(d))) -
-          Number(a.diagnoses.some((d) => me.diagnoses.includes(d))),
-      )
-      .slice(0, 3);
-  }, [me]);
+  // While the library is empty the prototype's sample articles stand in, and the screen matches,
+  // searches and filters them itself, as the prototype did.
+  const demo = useStore((s) => s.demo === true);
+  const samples = demo || ARTICLES.some((a) => a.sample);
+
+  // Matched to the member's journey by the API, with its reason; health answers decide.
+  const recommended = !me.healthConsent
+    ? []
+    : samples
+      ? ARTICLES.filter(
+          (a) =>
+            a.diagnoses.some((d) => me.diagnoses.includes(d)) ||
+            a.stages.some((st) => me.stages.includes(st)),
+        )
+          .sort(
+            (a, b) =>
+              Number(b.diagnoses.some((d) => me.diagnoses.includes(d))) -
+              Number(a.diagnoses.some((d) => me.diagnoses.includes(d))),
+          )
+          .slice(0, 3)
+      : (picks ?? []).flatMap((p) => ARTICLES.filter((a) => a.slug === p.slug)).slice(0, 3);
 
   const whyFor = (a: Article) => {
+    const picked = picks?.find((p) => p.slug === a.slug)?.why;
+    if (picked) return picked;
     const dx = a.diagnoses.find((d) => me.diagnoses.includes(d));
     const st = a.stages.find((x) => me.stages.includes(x));
-    const term = dx ?? st ?? a.diagnosis;
-    return `Matched on ${/^[A-Z]{2,}/.test(term) ? term : term.toLowerCase()}`;
+    const on = dx ?? st ?? a.diagnosis;
+    return `Matched on ${/^[A-Z]{2,}/.test(on) ? on : on.toLowerCase()}`;
   };
 
-  const topics = useMemo(() => Array.from(new Set(ARTICLES.flatMap((a) => a.topics))).sort(), []);
+  // Every topic the library can filter by (the `topicTag` option list), else those of what loaded.
+  const catalogue = samples ? [] : labelsOf(listCodes("topicTag"));
+  const topics = catalogue.length
+    ? catalogue
+    : Array.from(new Set(ARTICLES.flatMap((a) => a.topics))).sort();
 
-  const query = q.trim().toLowerCase();
-  const results = query
-    ? ARTICLES.filter((a) =>
-        [a.title, a.summary, ...a.sections.flatMap((s) => [s.heading, ...s.body])]
-          .join(" ")
-          .toLowerCase()
-          .includes(query),
-      )
-    : topic
-      ? ARTICLES.filter((a) => a.topics.includes(topic))
-      : null;
+  const needle = term.toLowerCase();
+  const results = !(term || topic)
+    ? null
+    : samples
+      ? ARTICLES.filter((a) =>
+          needle
+            ? [a.title, a.summary, ...a.sections.flatMap((s) => [s.heading, ...s.body])]
+                .join(" ")
+                .toLowerCase()
+                .includes(needle)
+            : topic !== null && a.topics.includes(topic),
+        )
+      : idsOf(filtered.data).flatMap((id) => ARTICLES.filter((a) => a.slug === id));
 
   const finding = recommended.length
     ? `${recommended.length} reviewed ${recommended.length === 1 ? "article matches" : "articles match"} your journey. ${saved.length} saved for your next appointment.`
@@ -127,7 +155,7 @@ export default function LearnPage() {
         <section aria-labelledby="results-h">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 id="results-h" className="text-[20px] font-semibold">
-              {query ? `Results for “${q.trim()}”` : `Topic: ${topic}`}
+              {term ? `Results for “${term}”` : `Topic: ${topic}`}
             </h2>
             <button
               type="button"
@@ -140,14 +168,26 @@ export default function LearnPage() {
               Clear
             </button>
           </div>
-          {results.length ? (
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {results.map((a) => (
-                <li key={a.slug} className="flex">
-                  <ArticleTile a={a} />
-                </li>
+          {!samples && filtered.isPending ? (
+            <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <span className="sr-only" role="status">
+                Loading
+              </span>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-56 rounded-[20px]" />
               ))}
-            </ul>
+            </div>
+          ) : results.length ? (
+            <>
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {results.map((a) => (
+                  <li key={a.slug} className="flex">
+                    <ArticleTile a={a} />
+                  </li>
+                ))}
+              </ul>
+              <MoreOnScroll query={filtered} />
+            </>
           ) : (
             <EmptyState
               art="lens"
@@ -199,8 +239,9 @@ export default function LearnPage() {
                         />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-[15px] font-semibold text-ink">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-ink">
                           {a.diagnosis === "Unexplained" ? "Unexplained infertility" : a.diagnosis}
+                          {a.sample && <SampleTag />}
                         </span>
                         <span className="block truncate text-[13px] text-muted">
                           {a.title} · {a.readMinutes} min
@@ -211,6 +252,7 @@ export default function LearnPage() {
                 ))}
               </ul>
             </Panel>
+            <MoreOnScroll query={library} />
           </section>
 
           <section aria-labelledby="topic-h">

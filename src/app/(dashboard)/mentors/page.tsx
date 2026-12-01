@@ -11,7 +11,15 @@ import { Controller, useForm } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
 import { Name } from "@/components/common/Person";
 import { useResult } from "@/components/common/Safety";
-import { Avatar, BadgeChip, EmptyState, FormField, PageHeader } from "@/components/shared";
+import {
+  Avatar,
+  BadgeChip,
+  EmptyState,
+  FormField,
+  PageHeader,
+  SampleTag,
+  SampleValue,
+} from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Choices } from "@/components/ui/choices";
@@ -27,8 +35,11 @@ import {
   mentorMatches,
   mentorRequestSchema,
   mentorService,
+  useMentorMatches,
+  useMentorships,
 } from "@/features/mentors";
 import { settingsService } from "@/features/settings";
+import { helpsWithOf, roomOf } from "@/lib/api/prototype-fill";
 import { useStore } from "@/lib/mock-server";
 import { canMentor } from "@/lib/rules/sunlight";
 import { MSG } from "@/lib/rules/validation";
@@ -65,8 +76,8 @@ function RequestDialog({
     <Dialog open={open} onClose={onClose} title={`Ask ${name} to mentor you`}>
       <form
         className="space-y-5"
-        onSubmit={form.handleSubmit(({ message, helpWith }) => {
-          const r = mentorService.request(mentor.id, message, helpWith);
+        onSubmit={form.handleSubmit(async ({ message, helpWith }) => {
+          const r = await mentorService.request(mentor.id, message, helpWith);
           if (!r.ok) {
             if (r.code === "unconfirmed") handle(r);
             else setError(r.error);
@@ -100,7 +111,7 @@ function RequestDialog({
               render={({ field }) => (
                 <ChipSelect
                   label="I'd like help with"
-                  options={mentor.mentor?.helpsWith ?? []}
+                  options={helpsWithOf(mentor).value}
                   value={field.value}
                   onChange={field.onChange}
                 />
@@ -138,6 +149,9 @@ function MentorCard({ mentor, why }: { mentor: Member; why: string }) {
   );
   const m = mentor.mentor!;
   const room = m.capacity - m.activeMentees - m.waiting;
+  // TODO(api): B14. The prototype's topics and places stand in until matches send them.
+  const helps = helpsWithOf(mentor);
+  const places = roomOf(mentor, m);
   return (
     <Panel as="article" className="flex h-full flex-col p-5">
       <div className="flex items-start gap-3">
@@ -145,19 +159,32 @@ function MentorCard({ mentor, why }: { mentor: Member; why: string }) {
         <div className="min-w-0 flex-1">
           <Name member={mentor} />
           <p className="mt-0.5 text-[13px] font-semibold text-green-ink">{why}</p>
+          {mentor.sample && <SampleTag className="mt-1.5" />}
         </div>
+        {!existing && (
+          <button
+            type="button"
+            onClick={() => void mentorService.notForMe(mentor.id)}
+            className="press -mt-1.5 -mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+          >
+            Not for me
+          </button>
+        )}
       </div>
       <p className="mt-4 text-[15px] leading-relaxed text-ink">{m.bio}</p>
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {m.helpsWith.map((h) => (
-          <span
-            key={h}
-            className="inline-flex h-7 items-center rounded-full bg-raised px-3 text-[13px] font-semibold text-ink-soft"
-          >
-            {h}
-          </span>
-        ))}
-      </div>
+      {helps.value.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {helps.value.map((h) => (
+            <span
+              key={h}
+              className="inline-flex h-7 items-center rounded-full bg-raised px-3 text-[13px] font-semibold text-ink-soft"
+            >
+              {h}
+            </span>
+          ))}
+          {helps.sample && <SampleTag className="h-7" />}
+        </div>
+      )}
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-5">
         {existing ? (
           <span
@@ -168,7 +195,9 @@ function MentorCard({ mentor, why }: { mentor: Member; why: string }) {
         ) : room > 0 ? (
           <>
             <Button onClick={() => setOpen(true)}>Request mentoring</Button>
-            <span className="tabular text-[13px] text-muted">Room for {room} more</span>
+            <span className="tabular text-[13px] text-muted">
+              <SampleValue sample={places.sample}>Room for {places.value} more</SampleValue>
+            </span>
           </>
         ) : (
           <span className="text-[14px] text-muted">Not taking requests right now</span>
@@ -265,8 +294,8 @@ function Connection({ r }: { r: MentorRequest }) {
       <Dialog open={feedback} onClose={() => setFeedback(false)} title="How was mentoring?">
         <form
           className="space-y-5"
-          onSubmit={form.handleSubmit(() => {
-            mentorService.feedback(r.id);
+          onSubmit={form.handleSubmit(({ helpful, thanks }) => {
+            void mentorService.feedback(r.id, helpful[0] ?? "Yes", thanks);
             setFeedback(false);
             toast("Thank you. Your note was sent.");
           })}
@@ -363,6 +392,9 @@ function Incoming({ r }: { r: MentorRequest }) {
 
 export default function MentorsPage() {
   const s = useStore();
+  // GET /mentorships and GET /matches/mentors, into the cache this page reads.
+  useMentorships();
+  useMentorMatches();
   const me = s.me;
   const matches = mentorMatches(s, 3);
   const mine = s.mentorRequests.filter((r) => r.menteeId === "me");

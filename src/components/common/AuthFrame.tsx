@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Backdrop } from "@/components/art/Cozy";
 import { OnboardingScene } from "@/components/art/Scenes";
 import { Logo } from "@/components/icons/Logo";
+import { ReadingSkeleton } from "@/components/shared";
 
 export function AuthFrame({
   title,
@@ -99,20 +100,7 @@ export function ReadingFrame({
 }) {
   return (
     <div className="min-h-dvh bg-ground">
-      <header className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-4 pt-[env(safe-area-inset-top)] sm:px-8">
-        <Link href="/" aria-label="Fertility Grove home" className="text-ink">
-          <Logo height={40} priority />
-        </Link>
-        <nav className="flex gap-5 text-[14px] font-semibold text-ink-soft">
-          <Link href="/help" className="inline-flex items-center gap-1.5 hover:text-ink">
-            <CircleHelp size={16} aria-hidden />
-            Help
-          </Link>
-          <Link href="/login" className="hover:text-ink">
-            Sign in
-          </Link>
-        </nav>
-      </header>
+      <ReadingHeader />
       <main className="mx-auto max-w-[760px] px-4 pt-8 pb-20 sm:px-8 sm:pt-14">
         <h1 className="serif text-[40px] leading-[1.05] text-ink sm:text-[56px]">{title}</h1>
         {lede && (
@@ -121,5 +109,36 @@ export function ReadingFrame({
         <div className="mt-10">{children}</div>
       </main>
     </div>
+  );
+}
+
+/** The reading frame while its page loads: the same header and column, the content as skeleton. */
+export function ReadingFrameSkeleton() {
+  return (
+    <div className="min-h-dvh bg-ground">
+      <ReadingHeader />
+      <main className="mx-auto max-w-[760px] px-4 pt-8 pb-20 sm:px-8 sm:pt-14">
+        <ReadingSkeleton />
+      </main>
+    </div>
+  );
+}
+
+function ReadingHeader() {
+  return (
+    <header className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-4 pt-[env(safe-area-inset-top)] sm:px-8">
+      <Link href="/" aria-label="Fertility Grove home" className="text-ink">
+        <Logo height={40} priority />
+      </Link>
+      <nav className="flex gap-5 text-[14px] font-semibold text-ink-soft">
+        <Link href="/help" className="inline-flex items-center gap-1.5 hover:text-ink">
+          <CircleHelp size={16} aria-hidden />
+          Help
+        </Link>
+        <Link href="/login" className="hover:text-ink">
+          Sign in
+        </Link>
+      </nav>
+    </header>
   );
 }

@@ -11,7 +11,7 @@ import { GroupCover } from "@/components/art/Brand";
 import { TreeArt } from "@/components/art/Tree";
 import { Person } from "@/components/common/Person";
 import { PostCard } from "@/components/common/PostCard";
-import { AvatarPicker, EmptyState } from "@/components/shared";
+import { AvatarPicker, EmptyState, MoreOnScroll, SampleTag } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Dialog } from "@/components/ui/dialog";
@@ -21,10 +21,11 @@ import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { POST_TYPES } from "@/config/options";
 import { displayName, meAsMember } from "@/features/auth";
-import { groupMatches, groupService } from "@/features/groups";
-import { feed } from "@/features/posts";
+import { groupMatches, groupService, useGroupMatches, useGroups } from "@/features/groups";
+import { useNotifications } from "@/features/notifications";
+import { feed, useFeed, useFollowingFeed } from "@/features/posts";
 import { profileCompletion, settingsService } from "@/features/settings";
-import { peopleMatches, socialService } from "@/features/social";
+import { peopleMatches, socialService, usePeerMatches } from "@/features/social";
 import { type State, useStore } from "@/lib/mock-server";
 import { nextLevel, progress } from "@/lib/rules/sunlight";
 
@@ -33,7 +34,8 @@ type Sort = "newest" | "top" | "discussed";
 function finding(s: State) {
   const replies = s.notifications.filter((n) => !n.read && n.kind === "reply").length;
   const dms = s.conversations.filter((c) => c.unread && !c.request).length;
-  const requests = s.conversations.filter((c) => c.request === "incoming").length;
+  const requests =
+    s.conversationRequests ?? s.conversations.filter((c) => c.request === "incoming").length;
   const parts = [
     replies && `${replies} new ${replies === 1 ? "reply" : "replies"} on your posts`,
     dms && `${dms} unread ${dms === 1 ? "message" : "messages"}`,
@@ -96,6 +98,8 @@ function TreeCard() {
 
 function PeopleLikeYou() {
   const s = useStore();
+  // GET /matches/peers.
+  usePeerMatches();
   const people = peopleMatches(s, 4);
   return (
     <Panel className="p-5" id="people" aria-labelledby="people-h">
@@ -113,28 +117,42 @@ function PeopleLikeYou() {
         <ul className="mt-3 space-y-4">
           {people.map(({ member, why }) => (
             <li key={member.id}>
-              <Person member={member} sub={why} size={36} />
-              <div className="mt-2 flex gap-2 pl-12">
+              {/* Who and why, with the quiet dismissal beside them; the three actions get
+                  their own row so they fit the side column without wrapping. */}
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Person member={member} sub={why} size={36} />
+                  {member.sample && <SampleTag className="mt-1.5 ml-12" />}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => socialService.notForMe(member.id)}
+                  className="press -mt-1 -mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+                >
+                  Not for me
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2 pl-12">
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => {
                     socialService.toggleFollow(member.id);
-                    toast(`Following ${displayName(member)}`);
+                    if (!member.sample) toast(`Following ${displayName(member)}`);
                   }}
                 >
                   Follow
                 </Button>
+                <LinkButton
+                  size="sm"
+                  variant="ghost"
+                  href={`/messages?to=${encodeURIComponent(member.id)}`}
+                >
+                  Message
+                </LinkButton>
                 <LinkButton size="sm" variant="ghost" href={`/u/${member.handle}`}>
                   View
                 </LinkButton>
-                <button
-                  type="button"
-                  onClick={() => socialService.notForMe(member.id)}
-                  className="ml-auto text-[13px] text-muted hover:text-ink"
-                >
-                  Not for me
-                </button>
               </div>
             </li>
           ))}
@@ -173,7 +191,7 @@ function GroupsForYou({ limit = 3 }: { limit?: number }) {
               variant="secondary"
               onClick={() => {
                 groupService.toggleJoin(group.id);
-                toast(`Joined ${group.name}`);
+                if (!group.sample) toast(`Joined ${group.name}`);
               }}
             >
               Join
@@ -271,6 +289,13 @@ export default function HomePage() {
   const [groups, setGroups] = useState<string[]>([]);
   const [types, setTypes] = useState<string[]>([]);
   const [filters, setFilters] = useState(false);
+  // GET /feed (+ matched posts) or GET /feed/following, into the cache `feed` reads.
+  const forYou = useFeed(sort, { groups, types });
+  const following = useFollowingFeed(tab === "following");
+  useGroupMatches("HomeFeed");
+  // The header line counts unread replies (GET /notifications); the filter names joined groups.
+  useNotifications();
+  useGroups();
 
   const items = feed(s, { tab, sort, groups, types });
   const joinedGroups = s.groups.filter((g) => s.joined.includes(g.id));
@@ -344,13 +369,16 @@ export default function HomePage() {
               />
             )
           ) : (
-            <ul className="space-y-4">
-              {items.map(({ post, matched }) => (
-                <li key={post.id}>
-                  <PostCard post={post} matched={matched} />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-4">
+                {items.map(({ post, matched }) => (
+                  <li key={post.id}>
+                    <PostCard post={post} matched={matched} />
+                  </li>
+                ))}
+              </ul>
+              <MoreOnScroll query={tab === "following" ? following : forYou} />
+            </>
           )}
         </div>
 

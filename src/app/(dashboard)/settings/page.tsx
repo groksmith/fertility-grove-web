@@ -8,6 +8,7 @@
    apart at the bottom, labelled so nobody mistakes them for the product. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Ban,
@@ -16,12 +17,15 @@ import {
   Compass,
   Download,
   FlaskConical,
+  HeartHandshake,
+  IdCard,
   Lock,
   type LucideIcon,
   ShieldCheck,
   Sparkles,
   Sprout,
   Trash2,
+  Trees,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -36,10 +40,23 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { Input, PasswordInput } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { CREDITS, DIAGNOSES, JOURNEY_STAGES, PATHS, TREATMENTS } from "@/config/options";
+import {
+  AGE_RANGES,
+  COMMUNITIES,
+  CONNECT_STYLES,
+  CREDITS,
+  DIAGNOSES,
+  GENDERS,
+  JOURNEY_STAGES,
+  LOOKING_FOR,
+  PATHS,
+  TREATMENTS,
+} from "@/config/options";
 import { authService, person } from "@/features/auth";
 import { creditTotal } from "@/features/credits";
 import { demoService } from "@/features/demo";
@@ -57,7 +74,7 @@ import { plural } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
 import { formatDate, nextRefill } from "@/lib/rules/credits";
-import { MSG } from "@/lib/rules/validation";
+import { checks, MSG } from "@/lib/rules/validation";
 import type { MessagePolicy } from "@/types/domain";
 
 /** One settings page: its title and what it's for, then its controls. */
@@ -90,10 +107,11 @@ function Section({
 }
 
 function Account({ s }: { s: State }) {
+  const router = useRouter();
   // Errors show on submit and stay until the next one; nothing takes focus.
   const emailForm = useForm({
     resolver: zodResolver(changeEmailSchema),
-    defaultValues: { email: "" },
+    defaultValues: { email: "", currentPassword: "" },
     reValidateMode: "onSubmit",
     shouldFocusError: false,
   });
@@ -108,13 +126,22 @@ function Account({ s }: { s: State }) {
     control: pwForm.control,
     name: ["current", "next", "confirm"],
   });
-  const emailSaved = (value: string) => {
-    toast(
-      `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
-    );
-    emailForm.reset({ email: "" });
+  const emailSaved = (value: string, currentPassword: string) => {
+    // PUT /auth/account: the email changes once the link sent to it is opened.
+    void authService.changeEmail(value, currentPassword).then((r) => {
+      if (!r.ok) {
+        const field = r.errs?.currentPassword ? "currentPassword" : "email";
+        emailForm.setError(field, { message: r.errs?.[field] ?? r.error });
+        return;
+      }
+      toast(
+        `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
+      );
+      emailForm.reset({ email: "", currentPassword: "" });
+    });
   };
   const pwSaved = () => {
+    // TODO(api): no change-password endpoint yet (docs/backend-tasks.md B2); the form stays a prototype.
     pwForm.reset({ current: "", next: "", confirm: "" });
     toast("Password changed. You've been signed out on other devices.");
   };
@@ -123,11 +150,10 @@ function Account({ s }: { s: State }) {
   const saveEmail = () => {
     const errs = firstErrors(changeEmailSchema, emailForm.getValues());
     emailForm.clearErrors();
-    if (errs.email) {
-      emailForm.setError("email", { message: errs.email });
-      return false;
-    }
-    emailSaved(emailForm.getValues("email"));
+    for (const [name, message] of Object.entries(errs))
+      if (message) emailForm.setError(name as "email" | "currentPassword", { message });
+    if (Object.keys(errs).length) return false;
+    emailSaved(emailForm.getValues("email"), emailForm.getValues("currentPassword"));
     return true;
   };
   const savePw = () => {
@@ -160,19 +186,33 @@ function Account({ s }: { s: State }) {
           Edit profile
         </LinkButton>
       </div>
+      {/* The two fields side by side from `sm`, stacked on a phone; the button sits under them,
+          as in the password form below, so an error under either field never shifts it. */}
       <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={emailForm.handleSubmit(({ email }) => emailSaved(email))}
+        className="space-y-4"
+        onSubmit={emailForm.handleSubmit(({ email, currentPassword }) =>
+          emailSaved(email, currentPassword),
+        )}
       >
-        <FormField
-          form={emailForm}
-          name="email"
-          kind="email"
-          label="New email"
-          className="min-w-0 flex-1 sm:max-w-md"
-          autoCapitalize="none"
-          autoComplete="email"
-        />
+        <div className="grid max-w-2xl grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          <FormField
+            form={emailForm}
+            name="email"
+            kind="email"
+            label="New email"
+            className="min-w-0"
+            autoCapitalize="none"
+            autoComplete="email"
+          />
+          <FormField
+            form={emailForm}
+            name="currentPassword"
+            kind="password"
+            label="Current password"
+            className="min-w-0"
+            autoComplete="current-password"
+          />
+        </div>
         <Button type="submit" variant="secondary">
           Change email
         </Button>
@@ -208,10 +248,24 @@ function Account({ s }: { s: State }) {
         </Button>
       </form>
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
-        <Button variant="secondary" onClick={() => toast("Signed out of every other device")}>
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            const r = await authService.signOutEverywhere();
+            if (!r.ok) return toast(r.error);
+            // The API ends this session too: sign back in here.
+            router.replace("/login");
+          }}
+        >
           Sign out of all devices
         </Button>
-        <Button variant="ghost" onClick={() => authService.signOut()}>
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            await authService.signOut();
+            router.replace("/login");
+          }}
+        >
           Sign out
         </Button>
       </div>
@@ -291,22 +345,35 @@ function Journey({ s }: { s: State }) {
   const [treat, setTreat] = useState<string[]>(me.treatments);
   const [dx, setDx] = useState<string[]>(me.diagnoses);
   const [paths, setPaths] = useState<string[]>(me.paths);
+  const [nextDate, setNextDate] = useState(me.nextDate);
+  const [other, setOther] = useState(me.otherDiagnosis);
+  const [otherError, setOtherError] = useState<string>();
+  const treating = stages.includes("Pursuing treatment");
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const dirty =
     me.healthConsent &&
     (!same(stages, me.stages) ||
       !same(treat, me.treatments) ||
       !same(dx, me.diagnoses) ||
-      !same(paths, me.paths));
+      !same(paths, me.paths) ||
+      (treating && nextDate !== me.nextDate) ||
+      (dx.includes("Other") && other !== me.otherDiagnosis));
   const save = () => {
     if (!stages.length) {
       toast(MSG.selectOne);
       return false;
     }
-    settingsService.update({
+    if (dx.includes("Other") && !other.trim()) {
+      setOtherError(MSG.otherDiagnosis);
+      return false;
+    }
+    setOtherError(undefined);
+    void settingsService.update({
       stages,
-      treatments: stages.includes("Pursuing treatment") ? treat : [],
+      treatments: treating ? treat : [],
+      nextDate: treating ? nextDate : "",
       diagnoses: dx,
+      otherDiagnosis: dx.includes("Other") ? other.trim() : "",
       paths,
     });
     toast("Saved. Your matches will refresh.");
@@ -352,15 +419,25 @@ function Journey({ s }: { s: State }) {
         multi
         columns={2}
       />
-      {stages.includes("Pursuing treatment") && (
-        <Choices
-          legend="Which treatment"
-          options={TREATMENTS}
-          value={treat}
-          onChange={setTreat}
-          multi
-          columns={3}
-        />
+      {treating && (
+        <>
+          <Choices
+            legend="Which treatment"
+            options={TREATMENTS}
+            value={treat}
+            onChange={setTreat}
+            multi
+            columns={3}
+          />
+          <Field
+            label="Next treatment or cycle date"
+            optional
+            hint="Only you see this. It helps match people at the same point."
+            className="max-w-xs"
+          >
+            <Input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
+          </Field>
+        </>
       )}
       <Choices
         legend="Diagnosis"
@@ -370,6 +447,11 @@ function Journey({ s }: { s: State }) {
         multi
         columns={2}
       />
+      {dx.includes("Other") && (
+        <Field label="Other diagnosis" error={otherError} className="max-w-md">
+          <Input value={other} maxLength={100} onChange={(e) => setOther(e.target.value)} />
+        </Field>
+      )}
       <Choices
         legend="Path to parenthood"
         options={PATHS}
@@ -379,6 +461,182 @@ function Journey({ s }: { s: State }) {
         columns={2}
       />
       <Button onClick={save}>Save journey</Button>
+      {guard.ui}
+    </Section>
+  );
+}
+
+/* About you (PRD §6): gender identity, age range and ZIP code. Gender and ZIP are required; none
+   of the three is ever shown on the profile. Pronouns are edited with the profile. */
+function AboutYou({ s }: { s: State }) {
+  const me = s.me;
+  const [gender, setGender] = useState(me.gender);
+  const [genderSelf, setGenderSelf] = useState(me.genderSelf);
+  const [ageRange, setAgeRange] = useState(me.ageRange);
+  const [zip, setZip] = useState(me.zip);
+  const [errs, setErrs] = useState<{ gender?: string; genderSelf?: string; zip?: string }>({});
+  const self = gender === "Prefer to self-describe";
+  const dirty =
+    gender !== me.gender ||
+    (self && genderSelf !== me.genderSelf) ||
+    ageRange !== me.ageRange ||
+    zip !== me.zip;
+  const save = () => {
+    const next = {
+      gender: gender ? undefined : MSG.gender,
+      genderSelf: self && !genderSelf.trim() ? MSG.genderSelf : undefined,
+      zip: checks.zip(zip),
+    };
+    setErrs(next);
+    if (next.gender || next.genderSelf || next.zip) return false;
+    void settingsService.update({
+      gender,
+      genderSelf: self ? genderSelf.trim() : "",
+      ageRange,
+      zip: zip.trim(),
+    });
+    toast("Saved. Your matches will refresh.");
+    return true;
+  };
+  const guard = useUnsavedGuard({ dirty, onSave: save });
+  return (
+    <Section
+      id="about"
+      title="About you"
+      description="Used only to suggest your community and people near your stage of life. Never shown on your profile."
+    >
+      <Choices
+        legend="Gender identity"
+        options={GENDERS}
+        value={gender ? [gender] : []}
+        onChange={([g]) => setGender(g ?? "")}
+        error={errs.gender}
+        hint="Private. Never shown on your profile."
+      />
+      {self && (
+        <Field label="How you describe your gender identity" error={errs.genderSelf}>
+          <Input
+            value={genderSelf}
+            maxLength={50}
+            onChange={(e) => setGenderSelf(e.target.value)}
+          />
+        </Field>
+      )}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <Field label="Age range" optional hint="Never shown.">
+          <Select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
+            <option value="">Choose</option>
+            {AGE_RANGES.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label="ZIP code"
+          hint="Never shown. Helps us match you with people in your region."
+          error={errs.zip}
+        >
+          <Input
+            value={zip}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            maxLength={10}
+            onChange={(e) => setZip(e.target.value)}
+          />
+        </Field>
+      </div>
+      <Button onClick={save}>Save</Button>
+      {guard.ui}
+    </Section>
+  );
+}
+
+/* Your community (PRD §5, §8): switch between the two at any time. */
+function Community({ s }: { s: State }) {
+  const names = {
+    womens: COMMUNITIES.womens.name,
+    partners: COMMUNITIES.partners.name,
+  } as const;
+  const current = s.me.community ? names[s.me.community] : "";
+  const [pick, setPick] = useState<string>(current);
+  const save = () => {
+    const key = pick === names.partners ? "partners" : pick === names.womens ? "womens" : "";
+    if (!key) {
+      toast(MSG.community);
+      return false;
+    }
+    void settingsService.update({ community: key });
+    toast(`You're in the ${pick}.`);
+    return true;
+  };
+  const guard = useUnsavedGuard({ dirty: pick !== current, onSave: save });
+  return (
+    <Section
+      id="community"
+      title="Your community"
+      description="Content and tools are the same in both communities. Only the space differs, and you can join any group in either."
+    >
+      <Choices
+        legend="Your community"
+        options={[names.womens, names.partners]}
+        value={pick ? [pick] : []}
+        onChange={([c]) => setPick(c ?? "")}
+        columns={1}
+        hint={
+          pick === names.partners
+            ? COMMUNITIES.partners.blurb
+            : pick
+              ? COMMUNITIES.womens.blurb
+              : undefined
+        }
+      />
+      <Button onClick={save}>Save community</Button>
+      {guard.ui}
+    </Section>
+  );
+}
+
+/* What you're looking for (PRD §5 screen 4): shapes which suggestions come first. */
+function LookingFor({ s }: { s: State }) {
+  const me = s.me;
+  const [looking, setLooking] = useState<string[]>(me.lookingFor);
+  const [style, setStyle] = useState<string>(me.connectStyle[0] ?? "");
+  const [error, setError] = useState<string>();
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const dirty = !same(looking, me.lookingFor) || style !== (me.connectStyle[0] ?? "");
+  const save = () => {
+    if (!looking.length) {
+      setError(MSG.lookingFor);
+      return false;
+    }
+    setError(undefined);
+    void settingsService.update({ lookingFor: looking, connectStyle: style ? [style] : [] });
+    toast("Saved. Your suggestions will refresh.");
+    return true;
+  };
+  const guard = useUnsavedGuard({ dirty, onSave: save });
+  return (
+    <Section
+      id="looking"
+      title="What you're looking for"
+      description="Decides which suggestions you see first. Only you see these answers."
+    >
+      <Choices
+        legend="I'm looking for"
+        multi
+        options={LOOKING_FOR}
+        value={looking}
+        onChange={setLooking}
+        error={error}
+      />
+      <Choices
+        legend="How I like to connect"
+        options={CONNECT_STYLES}
+        value={style ? [style] : []}
+        onChange={([c]) => setStyle(c ?? "")}
+        hint="Optional."
+      />
+      <Button onClick={save}>Save</Button>
       {guard.ui}
     </Section>
   );
@@ -600,38 +858,84 @@ function Blocked({ s }: { s: State }) {
 }
 
 function Data({ s }: { s: State }) {
+  // GET /profile/me/data-exports/latest on opening; the file needs the password again.
+  const query = useQuery({
+    queryKey: ["profile", "data-export"],
+    queryFn: () => settingsService.exportStatus(),
+    // Only for a real session; the demo personas have no account to export.
+    enabled: s.session === "ready",
+  });
+  const [ask, setAsk] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const status = s.session === "ready" && query.isPending ? null : s.dataExport;
   return (
     <Section
       id="data"
       title="Download my data"
       description="A JSON and HTML copy of everything you've shared. We email you when it's ready; the link works for 7 days after you sign in again."
     >
-      {s.dataExport === "none" && (
+      {status === null && <Skeleton className="h-11 w-44 rounded-full" />}
+      {status === "none" && (
         <Button variant="secondary" onClick={() => settingsService.requestExport()}>
           <Download size={16} /> Request my data
         </Button>
       )}
-      {s.dataExport === "preparing" && (
+      {status === "preparing" && (
         <p className="text-[15px]" aria-live="polite">
           <strong>Preparing your file.</strong>{" "}
           <span className="text-ink-soft">We&apos;ll email you when it&apos;s ready.</span>
         </p>
       )}
-      {s.dataExport === "ready" && (
+      {status === "ready" && (
         <div aria-live="polite">
           <p className="text-[15px]">
             <strong>Your file is ready.</strong>{" "}
             <span className="text-ink-soft">Available for 7 days.</span>
           </p>
-          <Button
-            className="mt-3"
-            variant="secondary"
-            onClick={() => toast("Prototype: the download would start here")}
-          >
+          <Button className="mt-3" variant="secondary" onClick={() => setAsk(true)}>
             <Download size={16} /> Download
           </Button>
         </div>
       )}
+      <Dialog
+        open={ask}
+        onClose={() => {
+          setAsk(false);
+          setPassword("");
+          setError(undefined);
+        }}
+        title="Enter your password"
+        description="For your safety, we ask for your password before handing over your data."
+      >
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!password) return setError("Enter your current password.");
+            setBusy(true);
+            const r = await settingsService.downloadExport(password);
+            setBusy(false);
+            if (!r.ok) return setError(r.error);
+            setAsk(false);
+            setPassword("");
+            setError(undefined);
+          }}
+        >
+          <Field label="Current password" error={error}>
+            <PasswordInput
+              value={password}
+              autoComplete="current-password"
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" disabled={busy}>
+            <Download size={16} /> Download
+          </Button>
+        </form>
+      </Dialog>
     </Section>
   );
 }
@@ -683,9 +987,9 @@ function DeleteAccount({ s }: { s: State }) {
           <Button
             variant="danger"
             disabled={purchased > 0 && !understand}
-            onClick={() => {
-              settingsService.deleteAccount(posts);
-              router.push("/restore");
+            onClick={async () => {
+              const r = await settingsService.deleteAccount(posts);
+              if (r.ok) router.push("/restore");
             }}
           >
             Delete my account
@@ -898,6 +1202,24 @@ const GROUPS: { heading: string; items: Item[] }[] = [
               : "Not set",
       },
       {
+        id: "about",
+        label: "About you",
+        Icon: IdCard,
+        status: (s) => s.me.gender || "Not set",
+      },
+      {
+        id: "community",
+        label: "Your community",
+        Icon: Trees,
+        status: (s) => (s.me.community ? COMMUNITIES[s.me.community].name : "Not chosen"),
+      },
+      {
+        id: "looking",
+        label: "What you're looking for",
+        Icon: HeartHandshake,
+        status: (s) => s.me.lookingFor[0] ?? "Not set",
+      },
+      {
         id: "notifications",
         label: "Notifications",
         Icon: Bell,
@@ -1055,6 +1377,12 @@ export default function SettingsPage() {
         return <Privacy s={s} />;
       case "journey":
         return <Journey key={s.me.healthConsent ? "c" : "n"} s={s} />;
+      case "about":
+        return <AboutYou s={s} />;
+      case "community":
+        return <Community s={s} />;
+      case "looking":
+        return <LookingFor s={s} />;
       case "consent":
         return <Consent s={s} />;
       case "notifications":
@@ -1072,7 +1400,7 @@ export default function SettingsPage() {
       case "delete":
         return <DeleteAccount s={s} />;
       case "prototype":
-        return <PrototypeTools s={s} />;
+        return s.demo ? <PrototypeTools s={s} /> : <Account s={s} />;
       default:
         return <Account s={s} />;
     }
@@ -1104,9 +1432,12 @@ export default function SettingsPage() {
               </ul>
             </div>
           ))}
-          <ul className="mt-2 border-t border-line pt-3">
-            <NavRow item={proto} s={s} active={current === "prototype"} />
-          </ul>
+          {/* The prototype tools drive the offline demo; a real account has nothing for them. */}
+          {s.demo && (
+            <ul className="mt-2 border-t border-line pt-3">
+              <NavRow item={proto} s={s} active={current === "prototype"} />
+            </ul>
+          )}
         </nav>
         <div className={`min-w-0 ${current ? "" : "hidden lg:block"}`}>
           <a

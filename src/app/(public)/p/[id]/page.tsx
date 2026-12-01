@@ -10,23 +10,23 @@
 import { Bookmark, Reply, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ReadingFrame } from "@/components/common/AuthFrame";
+import { ReadingFrame, ReadingFrameSkeleton } from "@/components/common/AuthFrame";
 import { JoinBlock, PublicByline, useGuestAction } from "@/components/common/Guest";
-import { EmptyState, SourceLabel, TypeChip, VoteControl } from "@/components/shared";
+import { EmptyState, SampleTag, SourceLabel, TypeChip, VoteControl } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { allowsDownvote, publicPost } from "@/features/posts";
+import { allowsDownvote, usePublicPost } from "@/features/posts";
 import { plural } from "@/lib/format";
-import { useStore } from "@/lib/mock-server";
 import { groupOpenToGuests } from "@/lib/rules/guests";
 
 export default function PublicPostPage() {
   const { id } = useParams<{ id: string }>();
-  const s = useStore();
   const { ask, ui } = useGuestAction();
-  // TODO(api): the public post endpoint (GET, no sign-in).
-  const item = publicPost(s, id);
+  // GET /public/posts/{id} (no sign-in).
+  const query = usePublicPost(id);
+  const item = query.data;
 
+  if (query.isPending) return <ReadingFrameSkeleton />;
   if (!item) {
     return (
       <ReadingFrame title="Fertility Grove">
@@ -50,6 +50,7 @@ export default function PublicPostPage() {
         <PublicByline item={item} ask={ask} size={44} />
         <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[14px]">
           <TypeChip type={post.type} />
+          {post.sample && <SampleTag />}
           <span className="text-muted">
             {groupOpenToGuests(group) ? (
               <Link href={`/community/${group.id}`} className="hover:text-ink hover:underline">

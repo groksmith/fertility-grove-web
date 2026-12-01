@@ -9,25 +9,28 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { GroupCover } from "@/components/art/Brand";
-import { ReadingFrame } from "@/components/common/AuthFrame";
+import { ReadingFrame, ReadingFrameSkeleton } from "@/components/common/AuthFrame";
 import { JoinBlock, PublicPostCard, useGuestAction } from "@/components/common/Guest";
-import { EmptyState } from "@/components/shared";
+import { EmptyState, MoreOnScroll, SampleTag, SampleValue } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { publicGroup } from "@/features/posts";
+import { usePublicFeed, usePublicGroup } from "@/features/posts";
+import { postsThisWeekOf, whoForOf } from "@/lib/api/prototype-fill";
 import { plural } from "@/lib/format";
-import { useStore } from "@/lib/mock-server";
 
 const DEFAULT_RULES =
   "Be kind, share your own experience, and keep medical details general. The community guidelines apply here too.";
 
 export default function PublicGroupPage() {
   const { id } = useParams<{ id: string }>();
-  const s = useStore();
   const { ask, ui } = useGuestAction();
-  // TODO(api): the public group endpoint (GET, no sign-in).
-  const data = publicGroup(s, id);
+  // GET /public/groups/{id} and its posts (no sign-in).
+  const query = usePublicGroup(id);
+  // Its posts guests can read, page by page.
+  const feed = usePublicFeed(id);
+  const data = query.data;
 
+  if (query.isPending) return <ReadingFrameSkeleton />;
   if (!data) {
     return (
       <ReadingFrame title="Fertility Grove">
@@ -45,7 +48,10 @@ export default function PublicGroupPage() {
     );
   }
 
-  const { group, posts } = data;
+  const { group } = data;
+  const posts = feed.data?.items ?? data.posts;
+  const weekly = postsThisWeekOf(group);
+  const whoFor = whoForOf(group);
   return (
     <ReadingFrame title={group.name} lede={group.description}>
       <Link
@@ -59,16 +65,24 @@ export default function PublicGroupPage() {
         <p className="tabular text-[15px] text-ink-soft">
           {group.type} group ·{" "}
           <strong className="font-semibold text-ink">{plural(group.members, "member")}</strong> ·{" "}
-          <strong className="font-semibold text-ink">{plural(group.postsThisWeek, "post")}</strong>{" "}
-          this week
+          <SampleValue sample={weekly.sample}>
+            <strong className="font-semibold text-ink">{plural(weekly.value, "post")}</strong> this
+            week
+          </SampleValue>
         </p>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Panel className="p-5">
-          <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{group.whoFor}</p>
-        </Panel>
+        {/* TODO(api): B11. The prototype's line stands in while the group has none. */}
+        {whoFor.value && (
+          <Panel className="p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[16px] font-semibold">Who it&apos;s for</h2>
+              {whoFor.sample && <SampleTag />}
+            </div>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">{whoFor.value}</p>
+          </Panel>
+        )}
         <Panel className="p-5">
           <h2 className="text-[16px] font-semibold">Group rules</h2>
           <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
@@ -95,6 +109,7 @@ export default function PublicGroupPage() {
           ))}
         </ul>
       )}
+      <MoreOnScroll query={feed} />
 
       <JoinBlock title={`Join to read the conversations in ${group.name}`} />
       {ui}

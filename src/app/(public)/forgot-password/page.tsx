@@ -9,10 +9,13 @@ import { useForm } from "react-hook-form";
 import { AuthFrame } from "@/components/common/AuthFrame";
 import { FormField } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { forgotPasswordSchema } from "@/features/auth";
+import { authService, forgotPasswordSchema } from "@/features/auth";
+import { useStore } from "@/lib/mock-server";
 import { MSG } from "@/lib/rules/validation";
 
 export default function ForgotPasswordPage() {
+  // The offline demo has no inbox: it opens the reset screen straight away, as the prototype did.
+  const demo = useStore((s) => s.demo === true);
   // Checked on submit only; the message stays until the next submit, and focus stays put.
   const form = useForm({
     resolver: zodResolver(forgotPasswordSchema),
@@ -33,14 +36,27 @@ export default function ForgotPasswordPage() {
             {MSG.resetSent}
           </p>
           <p className="mt-5 text-[14px] text-muted">
-            The link works once and expires in 60 minutes.{" "}
-            <Link href="/reset-password" className="font-semibold text-accent underline">
-              Open the link (prototype)
-            </Link>
+            The link works once and expires in 60 minutes.
+            {demo && (
+              <>
+                {" "}
+                <Link href="/reset-password" className="font-semibold text-accent underline">
+                  Open the link (prototype)
+                </Link>
+              </>
+            )}
           </p>
         </div>
       ) : (
-        <form noValidate className="space-y-5" onSubmit={form.handleSubmit(() => setSent(true))}>
+        <form
+          noValidate
+          className="space-y-5"
+          onSubmit={form.handleSubmit(async ({ email }) => {
+            const r = await authService.forgotPassword(email);
+            if (r.ok) setSent(true);
+            else form.setError("email", { message: r.error });
+          })}
+        >
           <FormField
             form={form}
             name="email"

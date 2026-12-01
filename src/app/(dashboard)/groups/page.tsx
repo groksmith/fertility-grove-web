@@ -8,11 +8,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { GroupCover, groupHue } from "@/components/art/Brand";
 import { Spot } from "@/components/art/Scenes";
-import { EmptyState, PageHeader } from "@/components/shared";
+import { EmptyState, PageHeader, SampleTag, SampleValue } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
-import { groupMatches, groupService } from "@/features/groups";
+import { groupMatches, groupService, useGroupMatches, useGroups } from "@/features/groups";
+import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural } from "@/lib/format";
 import { hueInk } from "@/lib/hue";
 import { useStore } from "@/lib/mock-server";
@@ -36,6 +37,7 @@ function TypeLabel({ group }: { group: Group }) {
 
 function GroupRow({ group, why }: { group: Group; why?: string }) {
   const joined = useStore((s) => s.joined.includes(group.id));
+  const weekly = postsThisWeekOf(group);
   return (
     // Phone: cover beside the text, the button under it. Wider: the button on the right.
     <li className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 py-4 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4">
@@ -56,6 +58,7 @@ function GroupRow({ group, why }: { group: Group; why?: string }) {
             {group.name}
           </Link>
           <TypeLabel group={group} />
+          {group.sample && <SampleTag />}
           {group.readAccess === "members-only" && (
             <span className="inline-flex items-center gap-1 text-[12.5px] text-muted">
               <Lock size={12} /> Members-only
@@ -67,7 +70,9 @@ function GroupRow({ group, why }: { group: Group; why?: string }) {
           {group.description}
         </p>
         <p className="tabular mt-1 text-[13px] text-muted">
-          {plural(group.members, "member")} · {plural(group.postsThisWeek, "post")} this week
+          {plural(group.members, "member")}
+          {" · "}
+          <SampleValue sample={weekly.sample}>{plural(weekly.value, "post")} this week</SampleValue>
         </p>
       </div>
       <Button
@@ -77,7 +82,7 @@ function GroupRow({ group, why }: { group: Group; why?: string }) {
         className="col-start-2 justify-self-start sm:col-start-3 sm:row-start-1"
         onClick={() => {
           groupService.toggleJoin(group.id);
-          toast(joined ? `Left ${group.name}` : `Joined ${group.name}`);
+          if (!group.sample) toast(joined ? `Left ${group.name}` : `Joined ${group.name}`);
         }}
       >
         {joined ? (
@@ -94,6 +99,9 @@ function GroupRow({ group, why }: { group: Group; why?: string }) {
 
 export default function GroupsPage() {
   const s = useStore();
+  // GET /groups and GET /matches/groups, into the cache this page reads.
+  useGroups();
+  useGroupMatches("GroupsPage");
   const [q, setQ] = useState("");
   const matches = groupMatches(s, 5);
   const matchedIds = matches.map((m) => m.group.id);
