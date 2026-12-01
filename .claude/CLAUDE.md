@@ -113,7 +113,7 @@ yarn sync:docs       # Pull the contract docs in docs/prd + docs/api from the ba
 
 - Before calling work done: `yarn typecheck && yarn lint && yarn test`, plus `yarn test:e2e` for
   anything a page renders. CI (`.github/workflows/ci.yaml`) runs the same gates on every PR and on
-  pushes to `development` / `main`. Check results by **exit code**, never by the tail of the output.
+  pushes to `development` / `master`. Check results by **exit code**, never by the tail of the output.
 - Biome: 2-space indent, `lineWidth: 100`, double quotes, semicolons, trailing commas, `import type`
   for type-only imports, organised imports, `noTailwindRawColors`. **Project deviations from the kit:**
   `noNonNullAssertion` and `noArrayIndexKey` are off (as in Pharos). A suppression goes on the line
@@ -154,8 +154,8 @@ Runners are separated by directory: Vitest owns `src/**`, Playwright owns `tests
 
 ## Deployment
 
-Push to `development` → `.github/workflows/deploy.staging.yaml`; push to `main` →
-`deploy.production.yaml` (its trigger still reads `master` — fix before relying on it). Each deploy
+Push to `development` → `.github/workflows/deploy.staging.yaml`; push to `master` →
+`deploy.production.yaml` (the repo's production branch is `master`; there is no `main`). Each deploy
 writes `.env` from a secret, builds the `standalone` output, copies `runserver.sh` and `public/` into
 it, zips it for AWS Lambda, syncs `.next/static` and `public/assets` to S3 behind CloudFront and
 invalidates the cache. **A push to a deploy branch is a release.** `output: "standalone"` in
