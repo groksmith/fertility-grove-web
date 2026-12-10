@@ -21,6 +21,8 @@ Frontend integration reference for the Fertility Grove public API, one section p
 - [Email unsubscribe](#email-unsubscribe)
 - [Learn library](#learn-library)
 - [Crisis check](#crisis-check)
+- [Admin panel](#admin-panel)
+- [Grove Guide](#grove-guide)
 
 ---
 
@@ -605,7 +607,7 @@ The frontend must serve **`/sign-in`** and **`/home`**, since the emails link th
 
 ### Open Questions / TODOs
 - **AI credits warning** ("You have [N] purchased credits. They will be lost." + "I understand"): credits are not built yet, so no balance endpoint exists. Leave this part of the pop-up out for now.
-- **Grove Guide chats, family space items**: not built. Their removal and pending-period hiding will come with those features.
+- **Grove Guide chats, appointment lists and family space items** are removed with the account (see [Grove Guide](#grove-guide); family notes leave the partner a copy).
 - **Suspension screen "Restore my account"** (PRD §19): moderation is M4. Today, restore is only by normal sign-in.
 - **Partner during the 14 days**: the linked partner still sees the partner link (`GET` my partner) while the member is pending. PRD §4 says items shared in the family space are hidden then. That will matter once the family space exists.
 - **PRD wording vs code**: PRD §4 says "People who message them see 'This member can't receive messages right now.'" The API returns that only inside an **existing** conversation. Starting a new one from a handle returns 404 "This profile isn't available." (consistent with the profile being hidden).
@@ -775,7 +777,7 @@ Option codes are written as their **labels** (for example "Recently diagnosed", 
 - **Deleted members** appear as "Deleted member".
 - **Account deletion**: when the account is finally deleted (after the 14-day grace period), all its exports are deleted too.
 - **Email** ("Your Fertility Grove data is ready"): sent once per export when it becomes Ready. It greets the member by first name and says the copy is ready and they'll be asked to sign in again. A "Download my data" button goes to `/settings/data`, with the note "The link works for 7 days." It contains no data. It is mandatory (PRD §15: email only, right away, cannot be turned off) and is not affected by "Pause all optional emails".
-- **Not yet in the file** (PRD §6 lists them; the features don't exist yet): Grove Guide chats, appointment question lists, family space items, Past family notes, purchases. They'll be added with M8/M10.
+- **Also in the file**: Grove Guide chats, appointment question lists, family notes, Past family notes, items shared with the partner, and credit purchases.
 - **Suspended members** (PRD §19: the suspension screen offers Download my data): suspension isn't built yet (M4). How these endpoints get past that screen's restrictions is not decided.
 
 ### Integration Notes
@@ -821,7 +823,7 @@ Option codes are written as their **labels** (for example "Recently diagnosed", 
 
 ### Open Questions / TODOs
 - **No cap on repeat requests** beyond "one Preparing at a time". PRD sets none. Product should decide whether to show "Prepare a new copy" while a Ready one exists.
-- **Missing PRD content**: Grove Guide chats, appointment lists, family space items, Past family notes and purchases are not in the file yet (features not built; M8/M10).
+- **PRD content**: Grove Guide chats, appointment lists, family space items, Past family notes and purchases are now included.
 - **Suspension screen** (PRD §19) must offer Download my data. Suspension arrives with M4, and the onboarding/Terms gate exemption for suspended members is not designed.
 - **Email link**: the PRD calls it "the link" that works for 7 days. In practice it always opens `/settings/data`, which shows the *latest* export, so an email for an older export lands on whichever export is newest.
 
@@ -916,7 +918,7 @@ N/A. No inputs changed.
 
 ### Open Questions / TODOs
 - The commit says "No API changes", but `storyDiagnoses` / `whatHelped` on a deleted success story change from the original codes to `[]`. The read never blanked them. It is harmless unless the UI showed them under the placeholder.
-- Partner invites have their own retention: ended invites (accepted, cancelled, expired) are deleted 30 days after they end (see [Partners](#partners)). §21 rules for features not built yet (moderation, audit log, Grove Guide, Support) will be added to this job when those features land.
+- Partner invites have their own retention: ended invites (accepted, cancelled, expired) are deleted 30 days after they end (see [Partners](#partners)). The §21 rules for moderation records, the audit log, unanswered Guide questions, Support threads, credit purchases and unsaved appointment lists (30 days) run in the same daily cleanup.
 
 ---
 
@@ -2127,7 +2129,7 @@ interface Mentorship {
 11. Mentee blocks mentor → the connection ends and the slot frees up; the mentor's `/mentorships` no longer lists it.
 
 ### Open Questions / TODOs
-- Giving the Founding mentor badge and removing a mentor badge have **no endpoint** until the admin model is decided (D1).
+- Giving the Founding mentor badge and removing a mentor badge: see [Admin panel](#admin-panel) (`AdminRoles`).
 - "Your mentor is away for now" (suspension or deletion) and the "Mentor badge removed" email: M4 / M9.
 - Criterion 10, the linked-partner exclusion: M10.
 - Reports about a mentor getting the "Mentor" label in the moderation queue: M4.
@@ -2677,8 +2679,8 @@ header is left off and the in-email links still work.
 ### Business Context
 
 PRD §16 (FG-LEARN-01/02), the articles on the Saved page (§6, FG-POST-03) and "From the library" on
-group pages (§8, FG-COM-04). Only published articles are ever returned. Admins enter articles
-outside the app for now (no admin HTTP until D1).
+group pages (§8, FG-COM-04). Only published articles are ever returned. Admins write articles
+through the [Admin panel](#admin-panel).
 
 ### Endpoints
 
@@ -2720,7 +2722,7 @@ outside the app for now (no admin HTTP until D1).
 ### Not built
 
 Ask the Grove Guide on an article (M8, waits on D2/D3/D6); article covers (no field in §16); the
-admin panel's reminder and overdue list (the query exists, no HTTP until D1).
+admin panel's reminder and overdue list is `GET /api/admin/v1/learn/articles/review` (see [Admin panel](#admin-panel)).
 
 ---
 
@@ -2741,3 +2743,391 @@ PRD §19 (FG-MOD-02). Every piece of text other people read is checked when it i
   to its author only (Dashboard lists it as `HiddenForReview`).
 - Messages always send; they are never held.
 
+---
+
+## Admin panel
+
+**Scope:** PRD §20 (FG-ADM-01 part, FG-ADM-02, FG-AUTH-05), decision D1.
+
+### Business Context
+
+Moderator and admin are **roles on a member account** (`staffRole`). Staff sign in through the
+normal member sign-in (`POST /api/v1/auth/login`) and use the same access token or cookie. There is
+no separate admin login and no second step. The panel opens on the next request after the role is
+given, and closes on the next request after it is taken away. The role is never in the token, so
+do not cache "is admin" on the client across requests: ask the API.
+
+Onboarding and Terms re-acceptance do **not** gate `api/admin/v1`. Every write is in the audit log.
+
+### Access
+
+| Caller | `api/admin/v1/members` (GET) | Everything else under `api/admin/v1` |
+|---|---|---|
+| Anonymous | 401 | 401 |
+| Member | 403 | 403 |
+| Moderator | 200 | 403 |
+| Admin | 200 | 200 |
+
+`GET /api/v1/auth/me` (changed: additive) now returns `staffRole`: `"Moderator"`, `"Admin"` or
+`null`. Use it to show or hide the panel and its areas; the API still checks on every request.
+
+### Endpoints
+
+All paths start with `/api/admin/v1`. Writes return 204 unless noted.
+
+| Area | Endpoint | Notes |
+|---|---|---|
+| Members (moderators too) | `GET members?search&staffOnly&page&pageSize` | `PagedResult<StaffMember>`. `search` matches the start of a handle or email, or part of a name |
+| | `GET members/{memberId}` | `StaffMember`, 404 if unknown |
+| Roles and badges | `PUT members/{memberId}/staff-role` body `{ "role": "Moderator" \| "Admin" }` | 403 on your own account; 400 if the account is not Active (confirmed email, not leaving) |
+| | `DELETE members/{memberId}/staff-role` | 403 on your own account |
+| | `PUT members/{memberId}/founding-mentor-badge` | Also gives back a removed badge |
+| | `DELETE members/{memberId}/mentor-badge` | Ends every connection and waiting request |
+| Invites | `GET invites/links` | `{ links: [{ id, code, label, joinedCount, createdAt }] }` |
+| | `POST invites/links` body `{ "label" }` | 201 `{ id, code, url, label }` |
+| | `GET invites/sign-ups` | `{ isPaused, isInviteOnly, ... }` |
+| | `PUT invites/sign-ups/paused` body `{ "value": true }` | `true` pauses everything, invite links included; `false` reopens and emails the waitlist |
+| | `PUT invites/sign-ups/invite-only` body `{ "value": false }` | `false` ends the beta |
+| Groups | `GET communities` / `PUT communities/{id}` body `{ name, description, suggestedForGenders, suggestedForStages }` | The two communities: edit only |
+| | `GET groups` | Every group, drafts and archived included, with `readingLinks` |
+| | `POST groups` | 201 with the new id. Same body as before (`CreateGroupCommand`); saved as Draft |
+| | `PUT groups/{id}` | Same body as create |
+| | `PUT groups/{id}/status` body `{ "change": "Publish" \| "Archive" \| "Restore" }` | |
+| | `PUT groups/{id}/reading-links` body `{ "links": [{ articleId, sectionSlug, label }] }` | Up to 3, in order |
+| Learn | `GET learn/articles` | Every article, any status |
+| | `GET learn/articles/{id}` | Every editable field, as option **codes** |
+| | `GET learn/articles/review?asOf` | `{ overdue, dueSoon }` |
+| | `POST learn/articles` / `PUT learn/articles/{id}` | 201 with id / 204. Saved as Draft |
+| | `PUT learn/articles/{id}/status` body `{ "status": "InReview" \| "Published" \| "Unpublished" }` | |
+| Lists | `GET lists/{listKey}` | `{ listKey, options: [{ id, code, label, sortOrder, isActive, isSystem }] }`, retired included |
+| | `POST lists/{listKey}/options` body `{ "label" }` | 201 with id. The code is made from the label; for `ReservedHandle` the code is the handle |
+| | `PUT lists/options/{optionId}` body `{ label, sortOrder, isActive }` | `isActive: false` retires; a system option → 400 |
+| | `GET lists/other-diagnoses` | `{ items: [{ text, memberCount }] }`, never who |
+| Limits | `GET limits` / `PUT limits` | All seven fields every time (see below). Applies on the next request |
+| Mentoring | `GET mentoring/feedback` | `{ mentors: [{ mentorId, mentorHandle, yes, somewhat, no, lastFeedbackAt }] }` |
+| Audit log | `GET audit-log?actorId&action&entityType&entityId&page&pageSize` | `PagedResult<AuditLogItem>`, newest first. `action` matches a prefix (`AdminInvites.`) |
+
+`listKey` is one of `JourneyStage`, `Treatment`, `Diagnosis`, `PathToParenthood`, `GenderIdentity`,
+`Pronouns`, `AgeRange`, `LookingFor`, `ConnectPreference`, `Avatar`, `ReservedHandle`, `TopicTag`,
+`ArticleTopic`, `CrisisPhrase`, `CrisisResource`.
+
+### Data Models / DTOs
+
+```jsonc
+// StaffMember: never diagnosis, health answers, Guide chats or messages (criterion 2)
+{ "memberId": "uuid", "handle": "sam" | null, "firstName": "Sam" | null, "lastName": "R" | null,
+  "email": "sam@example.com", "accountStatus": "Unconfirmed" | "Active" | "DeletionPending",
+  "staffRole": "Moderator" | "Admin" | null, "onboardingStatus": "Complete" | ..., "treeLevel": "Seed" | ...,
+  "mentorBadge": "Mentor" | "FoundingMentor" | "Removed" | null, "linkedPartnerHandle": "alex" | null,
+  "joinedAt": "2026-11-01T10:00:00Z" }
+// Limits (PUT sends all seven; each 1 or more)
+{ "postsPerHour": 10, "commentsPerHour": 50, "newConversationsPerDay": 10, "newAccountDays": 7,
+  "confirmationsPerHour": 3, "passwordResetsPerHour": 3, "signUpAttemptsPerDay": 1, "updatedAt": "..." }
+// AuditLogItem
+{ "id": "uuid", "occurredAt": "...", "actorId": "uuid" | null, "actorHandle": "lauren" | null,
+  "actorRole": "Admin" | "Moderator" | null, "action": "AdminLimits.Update",
+  "entityType": "PlatformLimits", "entityId": "uuid", "change": "Created" | "Updated" | "Deleted",
+  "previousValues": "{\"PostsPerHour\":10}" | null, "newValues": "{\"PostsPerHour\":1}" | null }
+```
+
+- `actorId` null means the platform acted (the first-admin bootstrap).
+- `previousValues` / `newValues` are JSON **strings** holding only the changed fields, by their
+  backend property names. Show them as a before/after table.
+- One admin action can write several entries (removing a mentor badge also ends each mentorship).
+
+### Business Logic & Edge Cases
+
+- Nobody can change their own staff role, so the last admin can never remove themselves.
+- The first admin: put their email in `Staff:BootstrapAdminEmails` (configuration). While the
+  platform has **no** admin, that member becomes admin within 5 minutes, once their email is
+  confirmed. After that the setting does nothing.
+- The audit log has no edit or delete endpoint, and the database refuses it too (criterion 7).
+  Entries go after 2 years.
+- Retiring an option hides it from every choice list. Answers that already hold its code keep it.
+
+### Not built
+
+Overview metrics, Email templates, Grove Guide, Gamification and AI credits settings; Moderation
+queues, appeals and the Support inbox (M4); suspend/restore and reports in the member view (M4);
+the verified clinician badge; the community guidelines, medical disclaimer and Help page as
+editable text (still configuration); report reasons (no reports yet); community cover images.
+
+---
+
+## Grove Guide
+
+**Scope:** API Handoff: Grove Guide — questions (whole and streamed), chats, ratings, starter questions, appointment questions and saved lists, and the credits they spend (PRD §17, §18, §21 Guide speed).
+
+### Business Context
+
+The Grove Guide is the member's private AI assistant. It answers fertility questions **only from published Learn articles** and links those articles, plus up to 2 related groups. It never diagnoses or gives dosing advice. Every answer carries the label "AI, not a doctor". Questions and appointment-question lists cost **AI credits**: members get free credits every month (20 by default) and can buy packs. A question costs 1 credit and an appointment list costs 2 by default; admins change both. A crisis never costs anything: the member sees crisis resources instead of an answer. Chats are private: moderators never see them.
+
+### Endpoints
+
+All endpoints need a signed-in member who has finished onboarding and accepted the terms (403 `ONBOARDING_INCOMPLETE` / `TERMS_NOT_ACCEPTED` otherwise). Every id belongs to the caller: someone else's chat, answer or list is **404**, never 403. Cookie clients send the CSRF header on POST/PUT/DELETE as usual.
+
+#### GET /api/v1/guide/starter-questions
+- **Purpose**: the 3 starter questions for an empty chat and onboarding screen 8.
+- **Response** `200`: `string[]`, 0 to 3 items, most specific to the member first.
+- **Notes**: questions are picked from the member's diagnosis and stage only when health-data consent is on. Without consent, only questions meant for everyone are offered. Can be empty while admins have added none.
+
+#### POST /api/v1/guide/questions
+- **Purpose**: ask a question and get the whole answer in one response.
+- **Request**:
+  ```json
+  {
+    "question": "string — required, 1–1000 chars",
+    "chatId": "uuid | null — omit to start a new chat; the chat's id comes back in the answer",
+    "useProfileAnswers": "boolean — default true. Sends the member's diagnosis, stage and path labels to the Guide; ignored while health consent is withdrawn"
+  }
+  ```
+- **Response** `200`: `GuideAnswerViewModel`
+  ```json
+  {
+    "chatId": "6f1c…", "exchangeId": "a2b9…",
+    "outcome": "Answered",
+    "answer": "IVF stands for in vitro fertilization…",
+    "showCrisisResources": false,
+    "articles": [{ "id": "…", "title": "What IVF involves" }],
+    "groups": [{ "id": "…", "name": "IVF" }],
+    "creditsUsed": 1, "balance": 19, "isLow": false,
+    "label": "AI, not a doctor. Check with your doctor before acting on this."
+  }
+  ```
+- **Response** (error):
+  - `422` validation (`"Write your question."`, max length).
+  - `402` `{ title: "OUT_OF_CREDITS", detail: "You're out of credits", nextRefillOn: "2027-01-01" }`.
+  - `503` `{ title: "GUIDE_UNAVAILABLE", detail: "The Grove Guide isn't available right now. No credits were used." }`.
+  - `400` `"This chat is full. Start a new chat to keep asking."`: a chat holds 50 questions.
+  - `404` `"This chat isn't available."`: unknown or someone else's `chatId`.
+- **Notes**: a crisis answer is still `200`. It has `outcome: "Crisis"`, `answer: null`, `showCrisisResources: true`, `creditsUsed: 0` and `label: null`, and the response header is `X-Show-Crisis-Resources: true`. The question may take up to about 15 seconds: use the streamed endpoint below for the chat screen.
+
+#### POST /api/v1/guide/questions/stream
+- **Purpose**: the same question, answered as the text is written (PRD §21: "the answer starts to appear within 3 seconds"). **Use this for the chat screen.**
+- **Request**: same body as `POST /api/v1/guide/questions`.
+- **Response**:
+  - **Refused before any text**: the same ProblemDetails JSON responses as above (422, 402, 503, 400, 404, 403), with that status. Check the status and `Content-Type` before reading the stream.
+  - **Otherwise** `200 text/event-stream`, a series of events:
+    ```
+    event: delta
+    data: {"text":"IVF stands for "}
+
+    event: delta
+    data: {"text":"in vitro fertilization…"}
+
+    event: done
+    data: { …GuideAnswerViewModel, exactly as POST /guide/questions returns it… }
+    ```
+
+  | Event | Data | What to do |
+  |---|---|---|
+  | `delta` | `{ text }` | Append to the answer being shown. The first piece may start with whitespace |
+  | `done` | `GuideAnswerViewModel` | Replace the shown text with `answer`, the text that was saved, and show the articles, groups, credits, balance and label. Always the last event on success |
+  | `error` | `{ title: "GUIDE_UNAVAILABLE", detail }` | The answer failed partway. No credits were used and nothing was kept. Remove the text shown and show `detail` |
+
+- **Notes**:
+  - `EventSource` cannot send a POST. Use `fetch` and read `response.body` with a stream reader. Split events on a blank line and parse `data:` as JSON.
+  - **Crisis**: no `delta` events at all. `done` carries `showCrisisResources: true` and the response has `X-Show-Crisis-Resources: true`.
+  - Aborting the fetch (leaving the chat) cancels the question, and no credits are used.
+  - Do not buffer the stream through a proxy or service worker: the point is to show the first words early.
+
+#### GET /api/v1/guide/chats
+- **Purpose**: the member's chats, for the chat list.
+- **Response** `200`: `GuideChatSummaryViewModel[]`, most recently used first.
+
+#### GET /api/v1/guide/chats/{chatId}
+- **Purpose**: one chat with all its questions, oldest first.
+- **Response** `200`: `GuideChatViewModel`. **`404`** `"This chat isn't available."`
+
+#### DELETE /api/v1/guide/chats/{chatId} · DELETE /api/v1/guide/chats
+- **Purpose**: delete one chat, or all of them ("Delete all chats").
+- **Response** `204`; the single-chat delete returns `404` for an unknown chat. Deletion is permanent.
+
+#### PUT /api/v1/guide/answers/{exchangeId}/rating
+- **Purpose**: the Helpful / Not helpful buttons, with an optional reason.
+- **Request**: `{ "rating": "Helpful" | "NotHelpful", "reason": "string | null — up to 500 chars" }`
+- **Response** `204`.
+- **Errors**: `422` for an unknown rating or a reason that is too long. `400` `"Only the Guide's answers can be rated."` for a crisis reply. `404` `"This answer isn't available."`.
+- **Notes**: rating again replaces the earlier rating. Admins see Not-helpful reasons with nobody's name.
+
+#### POST /api/v1/guide/appointment-questions
+- **Purpose**: have the Guide suggest questions for an upcoming appointment (FG-GUIDE-04). Suggestions draw on general AI knowledge, not only the Learn library.
+- **Request**:
+  ```json
+  {
+    "appointmentType": "FirstConsultation | FollowUp | TestResults | MonitoringScan | EggRetrieval | EmbryoTransfer | SecondOpinion | Other — required",
+    "appointmentDate": "YYYY-MM-DD | null",
+    "onYourMind": "string | null — up to 1000 chars, checked for crisis words",
+    "useProfileAnswers": "boolean — default true"
+  }
+  ```
+- **Response** `200`: `{ list: AppointmentQuestionListViewModel | null, showCrisisResources, balance, isLow }`. The list holds 8 to 12 questions grouped by topic and is **not saved yet** (`isSaved: false`).
+- **Errors**: the same `402` and `503` as a question, and `422` `"Choose the appointment type."`. If the Guide suggests nothing usable, the response is `503` and nothing is charged.
+- **Notes**: a crisis returns `200` with `list: null`, `showCrisisResources: true` and the crisis header, and charges nothing. **An unsaved suggestion is deleted after 30 days**: prompt the member to save it.
+
+#### GET /api/v1/guide/appointment-questions
+- **Purpose**: "My appointment questions". Returns saved lists only.
+- **Response** `200`: `AppointmentQuestionListSummaryViewModel[]`, ordered by appointment date (lists without a date last), then by most recently updated.
+
+#### GET /api/v1/guide/appointment-questions/{listId}
+- **Purpose**: one list, saved or just suggested. **`404`** if it isn't the caller's.
+
+#### PUT /api/v1/guide/appointment-questions/{listId}
+- **Purpose**: save the list: the member's edited, reordered and added questions replace it. The first save is what keeps it.
+- **Request**:
+  ```json
+  {
+    "appointmentType": "EggRetrieval",
+    "appointmentDate": "2027-01-14",
+    "questions": [{ "topic": "Results", "text": "How many eggs do you expect?" }]
+  }
+  ```
+- **Response** `200`: `AppointmentQuestionListViewModel` with `isSaved: true`.
+- **Validation** (`422`): `"Choose the appointment type."`, `"Add at least one question."`, `"A list holds up to 30 questions."`, `"Write the question."`, `"Keep each question to 300 characters."`, `"Choose a topic."` (topics up to 60 characters).
+- **Notes**: send questions in the member's order; the order is kept. Saving costs nothing. When the list is shared with the partner for editing (see Family space), the partner sees the change.
+
+#### DELETE /api/v1/guide/appointment-questions/{listId}
+- **Response** `204` / `404`. Deleting a list also stops sharing it with the partner.
+
+#### GET /api/v1/credits (for the Guide's credit display)
+- **Response** `200`: `{ freeCredits, purchasedCredits, balance, nextRefillOn, freeCreditsPerMonth, questionCost, appointmentListCost, isLow, packs[] }`. Show the cost before the member asks (`questionCost`, `appointmentListCost`), and show the low-balance warning when `isLow` is true.
+
+### Data Models / DTOs
+
+```typescript
+type GuideOutcome = 'Answered' | 'NotCovered' | 'Diagnosis' | 'Medication' | 'Emergency'
+  | 'EmotionalSupport' | 'OffTopic' | 'Crisis';
+
+interface GuideAnswer {            // POST /guide/questions, and the stream's `done`
+  chatId: string;
+  exchangeId: string;              // for the rating endpoint
+  outcome: GuideOutcome;
+  answer: string | null;           // null only for Crisis
+  showCrisisResources: boolean;
+  articles: { id: string; title: string }[];   // link to Learn
+  groups: { id: string; name: string }[];      // 0–2
+  creditsUsed: number;             // 0 for Crisis
+  balance: number;                 // after this question
+  isLow: boolean;                  // show the low-balance warning
+  label: string | null;            // "AI, not a doctor…", null for Crisis
+}
+
+interface GuideChatSummary { id: string; title: string; createdAt: string; updatedAt: string; } // title = first question, ≤ 80 chars
+
+interface GuideChat { id: string; title: string; createdAt: string; exchanges: GuideExchange[]; }
+
+interface GuideExchange {
+  id: string; question: string; outcome: GuideOutcome; answer: string | null;
+  showCrisisResources: boolean;
+  articles: { id: string; title: string }[];   // unpublished articles drop out
+  groups: { id: string; name: string }[];      // inactive groups drop out
+  creditsUsed: number;
+  rating: 'Helpful' | 'NotHelpful' | null; ratingReason: string | null;
+  askedAt: string; label: string | null;
+}
+
+interface AppointmentQuestion { topic: string; text: string; }
+
+interface AppointmentQuestionList {
+  id: string;
+  appointmentType: AppointmentType; appointmentTypeLabel: string;
+  appointmentDate: string | null;  // YYYY-MM-DD
+  onYourMind: string | null;
+  isSaved: boolean;
+  creditsUsed: number;
+  questions: AppointmentQuestion[]; // member's order; group by topic for display
+  label: string;                    // the AI label
+  createdAt: string; updatedAt: string;
+}
+
+interface AppointmentQuestionListSummary {
+  id: string; appointmentType: AppointmentType; appointmentTypeLabel: string;
+  appointmentDate: string | null; questionCount: number; updatedAt: string;
+}
+```
+
+### Enums & Constants
+
+| `appointmentType` | Label |
+|---|---|
+| `FirstConsultation` | First consultation |
+| `FollowUp` | Follow-up |
+| `TestResults` | Test results |
+| `MonitoringScan` | Monitoring scan |
+| `EggRetrieval` | Egg retrieval |
+| `EmbryoTransfer` | Embryo transfer |
+| `SecondOpinion` | Second opinion |
+| `Other` | Other |
+
+| `outcome` | Meaning | Charged |
+|---|---|---|
+| `Answered` | Answered from the linked Learn articles | Yes |
+| `NotCovered` | No reviewed answer yet; suggests the doctor or a group | Yes |
+| `Diagnosis` | Explains it can't diagnose and suggests questions for the doctor | Yes |
+| `Medication` | Won't advise on doses; contact the clinic | Yes |
+| `Emergency` | Contact the clinic or emergency services now | Yes |
+| `EmotionalSupport` | A kind reply plus a support group or mentor suggestion | Yes |
+| `OffTopic` | Only helps with fertility topics | Yes |
+| `Crisis` | No answer. Show the crisis resources | No |
+
+| Constant | Value |
+|---|---|
+| Question length | 1–1000 |
+| Questions per chat | 50 |
+| Chat title | first question, cut to 80 characters with "…" |
+| Rating reason | ≤ 500 |
+| Appointment list | ≤ 30 questions; text ≤ 300; topic ≤ 60; "on your mind" ≤ 1000 |
+| Default costs | question 1, appointment list 2, free 20 a month, warning at 3 or fewer (all admin-editable; read them from `GET /credits`) |
+
+### Validation Rules
+
+- `question`: required, not only whitespace, ≤ 1000 characters.
+- `rating`: `Helpful` or `NotHelpful` (case-insensitive); `reason` ≤ 500.
+- Appointment lists: see the PUT endpoint above. Every question needs a topic and text.
+- Mirror the lengths in the UI; the server's messages are the PRD wording and can be shown as they come.
+
+### Business Logic & Edge Cases
+
+- **Charging**: credits are held when the question starts and charged only when an answer is saved. A failure, a cancellation or a crisis gives them back, so a `503` or an `error` event always means nothing was charged.
+- **Crisis**: the crisis check runs on the question (and on "on your mind") before the Guide sees it, and the Guide can also recognize a crisis. Either way there is no answer and no charge, `showCrisisResources: true`, and the crisis header. Nothing goes to moderators: chats stay private.
+- **Profile answers**: `useProfileAnswers` sends the diagnosis, stage and path **labels** only. They are not sent while the member has withdrawn health-data consent, whatever the toggle says.
+- **Links age**: an article later unpublished, or a group later archived, disappears from old answers' links. The answer text stays.
+- **Full chat**: a chat's 51st question is refused (`400`). Offer "Start a new chat".
+- **Unanswered questions** (`NotCovered`) are logged for admins **without** who asked.
+- **Account deletion** removes every chat and list. The data export includes them.
+- **Streaming**: text shown during the stream is a preview. If `done` never arrives, the answer was not saved. Treat a connection that closes without `done` or `error` like an `error`.
+
+### Integration Notes
+
+- **Recommended flow (chat)**:
+  1. Open the chat with `GET /credits` and `GET /guide/starter-questions` (for a new chat) or `GET /guide/chats/{id}`.
+  2. Ask through `POST /guide/questions/stream`, render the `delta` events, then swap in `done`.
+  3. Keep `chatId` from the first `done` for follow-up questions.
+- **Recommended flow (appointment)**:
+  1. Suggest with `POST /guide/appointment-questions`.
+  2. Let the member edit, reorder and add questions.
+  3. Save with `PUT /guide/appointment-questions/{list.id}`.
+  4. The list then appears in "My appointment questions".
+- **Optimistic UI**: show the member's question at once, but not the answer or a balance change. Take the balance from `done` or the response.
+- **Caching**: none. Refetch `/credits` after buying credits.
+- **Low balance**: when `isLow` is true, show the warning in the Guide. The server also sends a one-time notification.
+
+### Test Scenarios
+
+1. **Happy path (streamed)**: several `delta` events, then `done` with `outcome: "Answered"`, articles, the label, and the balance down by `questionCost`.
+2. **Not covered**: `outcome: "NotCovered"`, no articles, still charged.
+3. **Crisis question**: no `delta`, `done.showCrisisResources: true`, the header is set, the balance is unchanged, and the crisis card is shown.
+4. **Out of credits**: `402` with `nextRefillOn`; show the refill date and the packs.
+5. **Guide down before any text**: `503` ProblemDetails; show `detail`.
+6. **Guide down mid-answer**: some `delta` events, then `error`. Remove the partial text and confirm the balance is unchanged.
+7. **Leave mid-answer**: abort the fetch. The question is not saved and not charged.
+8. **Follow-up**: send `chatId`; the chat holds both questions in order.
+9. **Full chat**: the 51st question gets `400`; offer a new chat.
+10. **Rate**: Not helpful with a reason gives `204`. Rating a crisis reply gives `400`.
+11. **Appointment list**: suggest, edit, save, then list. An unsaved suggestion is gone after 30 days.
+12. **Someone else's id**: `404` on chats, answers and lists.
+
+### Open Questions / TODOs
+
+- What the Guide may and may not say is still being approved by the advisors (launch gate 4). The wording of replies may change; the API will not.
+- Appointment-question suggestions are not streamed (they arrive whole, as one list).
