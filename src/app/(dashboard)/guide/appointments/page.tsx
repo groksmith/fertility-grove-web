@@ -18,10 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { APPOINTMENT_TYPES } from "@/config/options";
-import { creditSettings, creditTotal, useCredits } from "@/features/credits";
+import { creditSettings, creditsLow, creditTotal, useCredits } from "@/features/credits";
 import { useSharedItems } from "@/features/family";
 import { appointmentListSchema, guideService, useAppointmentLists } from "@/features/guide";
+import { plural } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
+import { formatDate } from "@/lib/rules/credits";
 import { CRISIS_REPLY } from "@/lib/rules/guide";
 
 export default function AppointmentsPage() {
@@ -42,7 +44,8 @@ export default function AppointmentsPage() {
   const [crisis, setCrisis] = useState(false);
   const [making, setMaking] = useState(false);
   const balance = creditTotal(s);
-  const cost = creditSettings(s).appointmentListCost;
+  const settings = creditSettings(s);
+  const cost = settings.appointmentListCost;
   const count = (l: (typeof lists)[number]) => l.questionCount ?? l.questions.length;
   const lists = [...s.appointmentLists].sort((a, b) =>
     (a.date ?? "9999").localeCompare(b.date ?? "9999"),
@@ -136,6 +139,20 @@ export default function AppointmentsPage() {
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> A list uses{" "}
                   {cost}.
+                </span>
+                <LinkButton href="/credits" size="sm">
+                  Buy credits
+                </LinkButton>
+              </div>
+            )}
+            {!outOfCredits && creditsLow(s) && (
+              // PRD §18's low-balance warning; the words wait on the PO (po-questions Q2).
+              <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
+                <span className="flex-1">
+                  <strong className="font-semibold">
+                    You have {plural(balance, "Grove Guide credit")} left.
+                  </strong>{" "}
+                  Free credits refill on {formatDate(settings.refill)}.
                 </span>
                 <LinkButton href="/credits" size="sm">
                   Buy credits

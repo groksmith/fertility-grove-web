@@ -77,6 +77,14 @@ export function toNotification(n: NotificationDto): Notification {
       "/settings#partner",
     ],
     PartnerLeft: ["partner", "Your partner has left Fertility Grove", "/settings#partner"],
+    // PRD §15's table names these two but gives no wording: placeholders until the PO words them
+    // (docs/po-questions.md Q2). The partner shows by first name, as in the other partner rows.
+    FamilyItemShared: [
+      "family",
+      `${actor} shared something with you in your family space`,
+      "/family",
+    ],
+    CreditsLow: ["credits", "Your Grove Guide credits are running low", "/credits"],
     // PRD §15a's moderation email subjects. The row opens the Dashboard tab that lists the removed
     // item with its Appeal; a suspended member is sent to the suspension screen by the layout.
     ModeratorAction: ["safety", "About your activity on Fertility Grove", moderated],

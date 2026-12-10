@@ -175,6 +175,33 @@ test("the API's starter questions fill a new chat", async ({ page }) => {
   for (const q of GUIDE_STARTERS) await expect(page.getByRole("button", { name: q })).toBeVisible();
 });
 
+test("a low balance shows the Guide's warning, and a normal one doesn't", async ({ page }) => {
+  await signIn(page, {
+    "GET /credits": {
+      ...fixtures.CREDITS_ME,
+      freeCredits: 2,
+      purchasedCredits: 0,
+      balance: 2,
+      isLow: true,
+    },
+  });
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  const notice = page.getByText("You have 2 Grove Guide credits left.");
+  await expect(notice).toBeVisible();
+  await expect(
+    page.getByText("Free credits refill on January 8", { exact: false }).first(),
+  ).toBeVisible();
+
+  await page.goto("/guide/appointments", { waitUntil: "networkidle" });
+  await expect(page.getByText("You have 2 Grove Guide credits left.")).toBeVisible();
+});
+
+test("no low-balance warning while the API says the balance is fine", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  await expect(page.getByText(/Grove Guide credits? left\./)).toHaveCount(0);
+});
+
 test("rating an answer and deleting a chat go to the API", async ({ page }) => {
   await signIn(page);
   await page.goto("/guide", { waitUntil: "networkidle" });

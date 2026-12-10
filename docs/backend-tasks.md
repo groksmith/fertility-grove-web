@@ -389,7 +389,14 @@ not built (waiting on D4) and documents none of it. The web app now uses them.
   bare string or as `{ id }`).
 - **Not linked:** what each endpoint answers when the member has no partner (the swagger shows 404 on
   `GET /family`).
-- **Notifications:** the kind for "something was shared with me" (the handoff notes none exists).
+- **Notifications:** the swagger now has `FamilyItemShared` (the handoff still says no kind exists).
+  Confirm `actorDisplayName` is the partner's first name, and whether the row can say what was
+  shared.
+- **A shared list's history** (PRD §7a, acceptance criterion 4): can the owner read their own shared
+  list's versions through `GET /family/shared/{id}` (`list.history`)? What does each version hold
+  (the whole list, who saved it, when)? Confirm restoring
+  (`POST /family/shared/{id}/list/history/{versionId}/restore`) is the owner's only. The screen for
+  it waits on the PO (Q3).
 
 **Today:** the web app works from the swagger with the guesses above. Kinds and access are read
 whatever their case or separators; an unknown activity `action` reads "{who} updated {item}".

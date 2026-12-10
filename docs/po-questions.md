@@ -12,7 +12,7 @@ Once a question is answered **and** the app has been updated to match, it is rem
 When an answer needs backend work first, that work is tracked in `docs/backend-tasks.md` and the
 question is removed here.
 
-The next new question is **Q2**.
+The next new question is **Q4**.
 
 ---
 
@@ -36,3 +36,49 @@ as "Pending" until it does.
 3. Show that message and keep waiting on the same page until the payment is confirmed or fails.
 
 We suggest 2: the member knows something is happening, and isn't left on a blank screen.
+
+## Q2 — The words for three credit and sharing messages
+
+**The situation:** the spec lists three messages but doesn't say what they should say:
+- the notification when your partner shares something with you in the family space;
+- the notification when your Grove Guide credits are running low;
+- the warning in the Grove Guide when your credits are running low.
+
+**What the spec says:** the notifications list has "Something was shared with me in the family space"
+and "AI credits running low". The credits section says the low balance warning "shows a warning in
+the Guide and sends a notification". None of them has its wording.
+
+**What the app does today**, with wording we wrote so nothing is left blank:
+- Shared with you: "Sam shared something with you in your family space". Tapping it opens the
+  family space.
+- Running low (notification): "Your Grove Guide credits are running low". Tapping it opens the AI
+  credits page. It can't say how many are left: the notification doesn't carry the number.
+- Running low (in the Grove Guide, above the question box and on the appointment questions page):
+  "You have 2 Grove Guide credits left. Free credits refill on January 8." with a "Buy credits"
+  button.
+
+**What we need you to decide:**
+1. Keep these words.
+2. Give us your own words for any of the three.
+
+We suggest 1 unless you'd like a warmer tone: the words are short and say what to do next.
+
+## Q3 — Undoing a partner's change to a shared question list
+
+**The situation:** a member shares an appointment question list with their partner and lets them
+edit it. The partner changes, reorders or removes some questions.
+
+**What the spec says:** every change by someone other than the owner shows who made it and when, and
+the owner can restore an earlier version. This is one of the checks the family space must pass.
+
+**What the app does today:** the partner's changes are saved and the owner sees the new list, but
+there is no way to see who changed it, when, or to go back to an earlier version. Family notes
+already have this: a "Versions" panel beside the note, with "Restore this version".
+
+**What we need you to decide:**
+1. Add a "Versions" panel beside the question list, the same as family notes have.
+2. Add a "See earlier versions" link under the list that opens the versions in a pop-up.
+3. Leave it until after launch.
+
+We suggest 1: it matches family notes, so members already know how it works.
+

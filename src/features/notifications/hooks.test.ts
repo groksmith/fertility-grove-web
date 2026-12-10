@@ -31,3 +31,28 @@ describe("moderation notifications", () => {
     expect(toNotification(base).kind).toBe("safety");
   });
 });
+
+describe("family and credits notifications", () => {
+  it("say what the partner shared and open the family space", () => {
+    const n = toNotification({ ...base, kind: "FamilyItemShared", actorDisplayName: "Sam" });
+    expect(n).toMatchObject({
+      kind: "family",
+      text: "Sam shared something with you in your family space",
+      href: "/family",
+    });
+  });
+
+  it("warn about low credits and open the credits page", () => {
+    expect(toNotification({ ...base, kind: "CreditsLow" })).toMatchObject({
+      kind: "credits",
+      text: "Your Grove Guide credits are running low",
+      href: "/credits",
+    });
+  });
+
+  it("still show an unknown kind as a generic row", () => {
+    expect(toNotification({ ...base, kind: "SomethingNew" }).text).toBe(
+      "Something new in the grove",
+    );
+  });
+});

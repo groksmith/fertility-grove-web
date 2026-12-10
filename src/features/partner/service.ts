@@ -1,5 +1,5 @@
-/* The partner endpoints (PRD §7). The link itself is the API's; the family space it opens is still
-   local (TODO(api): no family-space endpoints yet). */
+/* The partner endpoints (PRD §7): invites, linking and unlinking. The family space the link opens
+   is the family feature's. */
 
 import { loadSession } from "@/features/auth";
 import { refresh } from "@/lib/api/query-client";

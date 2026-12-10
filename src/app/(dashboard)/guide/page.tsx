@@ -20,7 +20,7 @@ import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { creditSettings, creditTotal, useCredits } from "@/features/credits";
+import { creditSettings, creditsLow, creditTotal, useCredits } from "@/features/credits";
 import { useGroups } from "@/features/groups";
 import {
   GUIDE_STARTERS,
@@ -383,7 +383,7 @@ function GuideScreen() {
             className="rounded-b-[20px] bg-raised p-4 sm:p-5"
             onSubmit={form.handleSubmit(({ question }) => ask(question))}
           >
-            {outOfCredits && (
+            {outOfCredits ? (
               <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> Free
@@ -393,6 +393,21 @@ function GuideScreen() {
                   Buy credits
                 </LinkButton>
               </div>
+            ) : (
+              creditsLow(s) && (
+                // PRD §18's low-balance warning; the words wait on the PO (po-questions Q2).
+                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
+                  <span className="flex-1">
+                    <strong className="font-semibold">
+                      You have {plural(balance, "Grove Guide credit")} left.
+                    </strong>{" "}
+                    Free credits refill on {refill}.
+                  </span>
+                  <LinkButton href="/credits" size="sm">
+                    Buy credits
+                  </LinkButton>
+                </div>
+              )
             )}
             <FormField
               form={form}
