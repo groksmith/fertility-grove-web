@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B24** / **O2**.
+The next new ask is **B25** / **O2**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -139,7 +139,6 @@ arrives as a request, and the composer says so before sending ("Write your messa
 These screens exist and keep working on browser-only data until their endpoints exist (the handoff
 lists them as not built). Listed so nothing is lost; each needs its own contract when it starts.
 
-- **Family space (M10):** shared items, family notes with versions, activity.
 - **Support inbox:** the conversation with the Fertility Grove team.
 
 **Today:** all of the above are local (marked `TODO(api)` in the code).
@@ -373,4 +372,28 @@ from the API (the prototype's while it sends none). New lists are saved as soon 
 **FE follow-up when shipped:** read starters from the API on screen 8
 (`src/app/onboarding/[step]/page.tsx`); drop the auto-save in `guideService.createList` if lists get
 a Save step.
+
+## B24 — Write up the family space
+
+The `/family/*` endpoints are in the swagger, but `api-handoff.md` still lists the family space as
+not built (waiting on D4) and documents none of it. The web app now uses them.
+
+**Ask:** add a "Family space" section to `api-handoff.md` that covers:
+- **Values:** `kind` on shared items and activity (we send `AppointmentList`, `JourneySummary`,
+  `Article`, `GuideAnswer`), `access` (`View` / `Edit`), and the activity `action` values.
+- **Journey summary:** what `itemId` it takes (we send `null`).
+- **A partner's list:** confirm the partner reads and edits a shared list only through
+  `GET /family/shared/{id}` and `PUT /family/shared/{id}/list` (`GET /guide/appointment-questions/{id}`
+  is the owner's only).
+- **The 201s:** what `POST /family/shared` and `POST /family/notes` answer (we read the new id as a
+  bare string or as `{ id }`).
+- **Not linked:** what each endpoint answers when the member has no partner (the swagger shows 404 on
+  `GET /family`).
+- **Notifications:** the kind for "something was shared with me" (the handoff notes none exists).
+
+**Today:** the web app works from the swagger with the guesses above. Kinds and access are read
+whatever their case or separators; an unknown activity `action` reads "{who} updated {item}".
+
+**FE follow-up when shipped:** adjust the maps in `src/lib/api/enums.ts` (family section) and
+`activityText` in `src/features/family/hooks.ts`.
 

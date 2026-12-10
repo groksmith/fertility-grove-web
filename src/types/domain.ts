@@ -399,6 +399,10 @@ export interface FamilyItem {
   access: "view" | "edit";
   note?: string;
   daysAgo: number;
+  /** The share's own id on the API (the item's is `refId`). */
+  sharedId?: string;
+  /** The API says this member may edit the item. */
+  canEdit?: boolean;
 }
 
 export interface NoteVersion {

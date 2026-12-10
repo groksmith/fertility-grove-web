@@ -165,11 +165,11 @@ export function useAppointmentLists() {
 }
 
 /** GET /guide/appointment-questions/{id}: one list with its questions. */
-export function useAppointmentList(id: string) {
+export function useAppointmentList(id: string, enabled = true) {
   return useCachedQuery({
     queryKey: guideKeys.list(id),
     queryFn: () => guideApi.list(id),
-    enabled: isApiId(id),
+    enabled: enabled && isApiId(id),
     apply: (s, d) => {
       const known = s.appointmentLists.find((l) => l.id === d.id);
       const list = toList(d, known);

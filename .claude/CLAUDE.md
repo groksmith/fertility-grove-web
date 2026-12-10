@@ -20,10 +20,11 @@ covers the member app only; the moderator and admin panel (PRD §19–20) is out
 auth, onboarding, profile and settings, groups, posts, stories, follows, matching, mentoring,
 messages, notifications, partners, Learn, guest browsing, AI credits (balance, packs, Stripe
 checkout), the Grove Guide (answers streamed as server-sent events via `httpClient.stream`, chats,
-ratings, appointment lists) and the member side of moderation (reports, appeals, suspension; DTOs in
+ratings, appointment lists), the family space (shared items, family notes, activity; swagger only,
+B24) and the member side of moderation (reports, appeals, suspension; DTOs in
 `src/lib/api/moderation.ts`). Each domain is a
 `src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What the web app
-doesn't call yet — family space, the support inbox — stays on the local store
+doesn't call yet — the support inbox — stays on the local store
 in `src/lib/mock-server/` (marked `TODO(api)`; tracked as `docs/backend-tasks.md` B9). That store
 is also the **client cache**: queries map API answers into its collections, so the approved screens
 and their selectors read the same shapes as before.

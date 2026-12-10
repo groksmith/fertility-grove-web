@@ -3,6 +3,7 @@
 import type { APPOINTMENT_TYPES } from "@/config/options";
 import type {
   ContentStatus,
+  FamilyItemKind,
   GuideReplyKind,
   MessagePolicy,
   PostType,
@@ -153,3 +154,32 @@ const OUTCOME: Record<string, GuideReplyKind> = {
 };
 export const guideReplyKind = (outcome: string | null | undefined): GuideReplyKind =>
   OUTCOME[outcome ?? ""] ?? "answer";
+
+/* Family space (swagger only; the value lists are B24's ask). Matching ignores case and
+   separators, so "AppointmentList", "appointment_list" and "appointment-list" all read alike. */
+
+const squash = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[^a-z]/g, "");
+const FAMILY_KIND: Record<string, FamilyItemKind> = {
+  appointmentlist: "appointment-list",
+  appointmentquestionlist: "appointment-list",
+  journeysummary: "journey-summary",
+  journey: "journey-summary",
+  article: "article",
+  savedarticle: "article",
+  guideanswer: "guide-answer",
+  note: "note",
+  familynote: "note",
+};
+export const familyKind = (v: string | null | undefined): FamilyItemKind | undefined =>
+  FAMILY_KIND[squash(v)];
+const API_FAMILY_KIND: Record<FamilyItemKind, string> = {
+  "appointment-list": "AppointmentList",
+  "journey-summary": "JourneySummary",
+  article: "Article",
+  "guide-answer": "GuideAnswer",
+  note: "Note",
+};
+export const apiFamilyKind = (k: FamilyItemKind) => API_FAMILY_KIND[k];
+export const familyAccess = (v: string | null | undefined): "view" | "edit" =>
+  squash(v) === "edit" ? "edit" : "view";
+export const apiFamilyAccess = (a: "view" | "edit") => (a === "edit" ? "Edit" : "View");

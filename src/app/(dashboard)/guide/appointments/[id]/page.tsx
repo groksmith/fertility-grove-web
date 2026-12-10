@@ -17,7 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { DetailSkeleton, EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
@@ -26,7 +26,7 @@ import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
-import { familyService } from "@/features/family";
+import { familyService, useSharedItem } from "@/features/family";
 import {
   type AppointmentShareInput,
   appointmentQuestionSchema,
@@ -35,20 +35,53 @@ import {
   useAppointmentList,
 } from "@/features/guide";
 import { useCopy } from "@/hooks/useCopy";
+import { appointmentType } from "@/lib/api/enums";
 import { useStore } from "@/lib/mock-server";
-import type { AppointmentQuestion } from "@/types/domain";
+import type { AppointmentList, AppointmentQuestion } from "@/types/domain";
 
 const AI_LABEL = "AI, not a doctor. Check with your doctor before acting on this.";
 
 export default function AppointmentListPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const query = useAppointmentList(id);
+  // A list the partner shared opens through the share, View only unless they allowed Edit.
+  const sharedId = useSearchParams().get("shared");
+  const query = useAppointmentList(id, !sharedId);
+  const shared = useSharedItem(sharedId);
+  const [sharedQs, setSharedQs] = useState<AppointmentQuestion[] | null>(null);
   const demo = useStore((s) => s.demo);
-  const list = useStore((s) => s.appointmentLists.find((l) => l.id === id));
+  const own = useStore((s) => s.appointmentLists.find((l) => l.id === id));
+  const fromShare = shared.data?.list;
+  const list: AppointmentList | undefined = !sharedId
+    ? own
+    : fromShare
+      ? {
+          id,
+          type: appointmentType(fromShare.appointmentType),
+          date: fromShare.appointmentDate ?? undefined,
+          questions:
+            sharedQs ??
+            (fromShare.questions ?? []).map((q, i) => ({
+              id: `${id}-${i}`,
+              topic: q.topic ?? "",
+              text: q.text ?? "",
+            })),
+          daysAgo: 0,
+        }
+      : undefined;
+  const canEdit = !sharedId || !!shared.data?.canEdit;
   /** Edits show at once; a refusal takes them back and says why. */
   const save = async (next: AppointmentQuestion[]) => {
     if (!list) return;
+    if (sharedId) {
+      setSharedQs(next);
+      const r = await familyService.saveSharedList(sharedId, list, next);
+      if (!r.ok) {
+        setSharedQs(null);
+        toast(r.error);
+      }
+      return;
+    }
     const r = await guideService.updateList(list.id, next);
     if (!r.ok) toast(r.error);
   };
@@ -84,7 +117,9 @@ export default function AppointmentListPage() {
     onSave: editingQ ? commitEdit : undefined,
   });
 
-  const loading = !demo && query.isPending && (!list || !list.questions.length);
+  const loading = sharedId
+    ? !demo && shared.isPending
+    : !demo && query.isPending && (!list || !list.questions.length);
   if (loading) return <DetailSkeleton />;
   if (!list) {
     return (
@@ -164,9 +199,11 @@ export default function AppointmentListPage() {
           >
             <Share2 size={16} /> Share
           </Button>
-          <Button onClick={() => setShare(true)}>
-            <Users size={16} /> Share with partner
-          </Button>
+          {!sharedId && (
+            <Button onClick={() => setShare(true)}>
+              <Users size={16} /> Share with partner
+            </Button>
+          )}
         </div>
       </header>
 
@@ -216,37 +253,39 @@ export default function AppointmentListPage() {
                     ) : (
                       <>
                         <p className="flex-1 text-[15px] leading-relaxed text-ink">{q.text}</p>
-                        <span className="flex shrink-0 print:hidden">
-                          <IconButton
-                            label="Move up"
-                            onClick={() => move(i, -1)}
-                            disabled={i === 0}
-                          >
-                            <ArrowUp size={16} />
-                          </IconButton>
-                          <IconButton
-                            label="Move down"
-                            onClick={() => move(i, 1)}
-                            disabled={i === qs.length - 1}
-                          >
-                            <ArrowDown size={16} />
-                          </IconButton>
-                          <IconButton
-                            label="Edit question"
-                            onClick={() => {
-                              setEditing(q.id);
-                              editForm.reset({ text: q.text });
-                            }}
-                          >
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton
-                            label="Delete question"
-                            onClick={() => save(qs.filter((x) => x.id !== q.id))}
-                          >
-                            <Trash2 size={16} />
-                          </IconButton>
-                        </span>
+                        {canEdit && (
+                          <span className="flex shrink-0 print:hidden">
+                            <IconButton
+                              label="Move up"
+                              onClick={() => move(i, -1)}
+                              disabled={i === 0}
+                            >
+                              <ArrowUp size={16} />
+                            </IconButton>
+                            <IconButton
+                              label="Move down"
+                              onClick={() => move(i, 1)}
+                              disabled={i === qs.length - 1}
+                            >
+                              <ArrowDown size={16} />
+                            </IconButton>
+                            <IconButton
+                              label="Edit question"
+                              onClick={() => {
+                                setEditing(q.id);
+                                editForm.reset({ text: q.text });
+                              }}
+                            >
+                              <Pencil size={16} />
+                            </IconButton>
+                            <IconButton
+                              label="Delete question"
+                              onClick={() => save(qs.filter((x) => x.id !== q.id))}
+                            >
+                              <Trash2 size={16} />
+                            </IconButton>
+                          </span>
+                        )}
                       </>
                     )}
                   </li>
@@ -256,75 +295,80 @@ export default function AppointmentListPage() {
           </section>
         ))}
 
-        <div className="mt-6 print:hidden">
-          {adding ? (
-            <form
-              className="space-y-3"
-              onSubmit={addForm.handleSubmit(({ text }) => {
-                if (!text.trim()) return;
-                save([
-                  ...qs,
-                  { id: `aq-${Date.now()}`, topic: "My own questions", text: text.trim() },
-                ]);
-                addForm.reset();
-                setAdding(false);
-              })}
-            >
-              <FormField
-                form={addForm}
-                name="text"
-                label="Your question"
-                counterMax={300}
-                maxLength={300}
-                autoFocus
-              />
-              <div className="flex gap-2">
-                <Button type="submit" size="sm">
-                  Add
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <Button variant="quiet" onClick={() => setAdding(true)} disabled={qs.length >= 30}>
-              <Plus size={16} /> Add a question
-            </Button>
-          )}
-          {qs.length >= 30 && (
-            <p className="mt-2 text-[13px] text-muted">A list holds up to 30 questions.</p>
-          )}
-        </div>
+        {canEdit && (
+          <div className="mt-6 print:hidden">
+            {adding ? (
+              <form
+                className="space-y-3"
+                onSubmit={addForm.handleSubmit(({ text }) => {
+                  if (!text.trim()) return;
+                  save([
+                    ...qs,
+                    { id: `aq-${Date.now()}`, topic: "My own questions", text: text.trim() },
+                  ]);
+                  addForm.reset();
+                  setAdding(false);
+                })}
+              >
+                <FormField
+                  form={addForm}
+                  name="text"
+                  label="Your question"
+                  counterMax={300}
+                  maxLength={300}
+                  autoFocus
+                />
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm">
+                    Add
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button variant="quiet" onClick={() => setAdding(true)} disabled={qs.length >= 30}>
+                <Plus size={16} /> Add a question
+              </Button>
+            )}
+            {qs.length >= 30 && (
+              <p className="mt-2 text-[13px] text-muted">A list holds up to 30 questions.</p>
+            )}
+          </div>
+        )}
         <p className="mt-6 text-[13px] font-semibold text-blue-ink">{AI_LABEL}</p>
       </Panel>
 
-      <div className="mt-4 flex justify-end print:hidden">
-        <Button
-          variant="ghost"
-          onClick={async () => {
-            const r = await guideService.deleteList(list.id);
-            if (!r.ok) return toast(r.error);
-            router.push("/guide/appointments");
-            toast("List deleted");
-          }}
-        >
-          <Trash2 size={16} /> Delete list
-        </Button>
-      </div>
+      {!sharedId && (
+        <div className="mt-4 flex justify-end print:hidden">
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const r = await guideService.deleteList(list.id);
+              if (!r.ok) return toast(r.error);
+              router.push("/guide/appointments");
+              toast("List deleted");
+            }}
+          >
+            <Trash2 size={16} /> Delete list
+          </Button>
+        </div>
+      )}
 
       <Dialog open={share} onClose={() => setShare(false)} title="Share with your partner">
         {partner.linked ? (
           <form
             className="space-y-5"
-            onSubmit={shareForm.handleSubmit(({ access }) => {
+            onSubmit={shareForm.handleSubmit(async ({ access }) => {
               const a = access[0] === "Edit" ? "edit" : "view";
-              familyService.share({
+              const r = await familyService.share({
                 kind: "appointment-list",
                 refId: list.id,
                 title: `${list.type} questions`,
                 access: a,
               });
+              if (!r.ok) return toast(r.error);
               setShare(false);
               toast(`Shared with ${partner.firstName}`);
             })}

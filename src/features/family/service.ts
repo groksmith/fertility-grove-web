@@ -1,143 +1,193 @@
-import { set, uid } from "@/lib/mock-server";
-import { MSG } from "@/lib/rules/validation";
-import type { FamilyItem } from "@/types/domain";
+/* The family space (PRD §7a) on the API: shared items with View or Edit access, family notes with
+   their history, and the activity list. The offline demo keeps the prototype's local family space
+   (`demo.ts`). */
 
-/* ----------------------------------------------------------------- Family */
+import { apiAppointmentType, apiFamilyAccess, apiFamilyKind } from "@/lib/api/enums";
+import { refresh } from "@/lib/api/query-client";
+import { failure, ok, type Result } from "@/lib/api/result";
+import { SERVER_FAULT_MESSAGE } from "@/lib/http";
+import { get, isDemo, set } from "@/lib/mock-server";
+import { MSG } from "@/lib/rules/validation";
+import type { AppointmentQuestion, FamilyItem } from "@/types/domain";
+import { createdId, familyApi } from "./api";
+import { demo } from "./demo";
+import { familyKeys } from "./hooks";
+
+type NoteResult =
+  | { ok: true; id: string; errs: Record<string, string> }
+  | {
+      ok: false;
+      errs: Record<string, string>;
+      error?: string;
+    };
+
+/** The family space changed: re-read it (the activity list included). */
+const changed = () => refresh(familyKeys.all);
+
+function noteErrors(title: string, body: string) {
+  const errs: Record<string, string> = {};
+  if (!title.trim()) errs.title = MSG.noteTitle;
+  if (!body.trim()) errs.body = MSG.noteBody;
+  return errs;
+}
 
 export const familyService = {
-  share(item: Omit<FamilyItem, "id" | "owner" | "daysAgo">) {
-    set((s) => ({
-      ...s,
-      family: {
-        ...s.family,
-        items: [
-          { ...item, id: uid("fi"), owner: "me", daysAgo: 0 },
-          ...s.family.items.filter((i) => i.refId !== item.refId),
-        ],
-        activity: [
-          {
-            id: uid("a"),
-            text: `You shared ${item.title} (${item.access === "edit" ? "can edit" : "view only"})`,
-            minutesAgo: 0,
-          },
-          ...s.family.activity,
-        ],
-      },
-    }));
+  /** POST /family/shared. */
+  async share(item: Omit<FamilyItem, "id" | "owner" | "daysAgo">): Promise<Result> {
+    if (isDemo()) {
+      demo.share(item);
+      return ok();
+    }
+    try {
+      await familyApi.share({
+        kind: apiFamilyKind(item.kind),
+        itemId: item.kind === "journey-summary" ? null : item.refId,
+        access: apiFamilyAccess(item.access),
+        note: item.note ?? null,
+      });
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
   },
-  setAccess(id: string, access: "view" | "edit") {
-    set((s) => ({
-      ...s,
-      family: {
-        ...s.family,
-        items: s.family.items.map((i) => (i.id === id && i.owner === "me" ? { ...i, access } : i)),
-        activity: [
-          {
-            id: uid("a"),
-            text: `You changed access to ${access === "edit" ? "can edit" : "view only"}`,
-            minutesAgo: 0,
-          },
-          ...s.family.activity,
-        ],
-      },
-    }));
-  },
-  stopSharing(id: string) {
-    set((s) => {
-      const item = s.family.items.find((i) => i.id === id);
-      if (item?.owner !== "me") return s;
-      return {
+
+  /** PUT /family/shared/{id}. Shown at once; taken back if the API refuses. */
+  async setAccess(id: string, access: "view" | "edit"): Promise<Result> {
+    if (isDemo()) {
+      demo.setAccess(id, access);
+      return ok();
+    }
+    const before = get().family.items.find((i) => i.id === id);
+    if (!before) return ok();
+    const swap = (a: "view" | "edit") =>
+      set((s) => ({
         ...s,
         family: {
           ...s.family,
-          items: s.family.items.filter((i) => i.id !== id),
-          activity: [
-            { id: uid("a"), text: `You stopped sharing ${item.title}`, minutesAgo: 0 },
-            ...s.family.activity,
-          ],
+          items: s.family.items.map((i) => (i.id === id ? { ...i, access: a } : i)),
         },
-      };
-    });
+      }));
+    swap(access);
+    try {
+      await familyApi.change(before.sharedId ?? id, {
+        access: apiFamilyAccess(access),
+        note: before.note ?? null,
+      });
+      void changed();
+      return ok();
+    } catch (e) {
+      swap(before.access);
+      return failure(e);
+    }
   },
-  createNote(title: string, body: string) {
-    const errs: Record<string, string> = {};
-    if (!title.trim()) errs.title = MSG.noteTitle;
-    if (!body.trim()) errs.body = MSG.noteBody;
-    if (Object.keys(errs).length) return { ok: false as const, errs };
-    const id = uid("fn");
-    set((s) => ({
-      ...s,
-      family: {
-        items: [
-          {
-            id: uid("fi"),
-            kind: "note",
-            refId: id,
-            title: title.trim(),
-            owner: "me",
-            access: "edit",
-            daysAgo: 0,
-          },
-          ...s.family.items,
-        ],
-        notes: [{ id, title: title.trim(), body: body.trim(), versions: [] }, ...s.family.notes],
-        activity: [
-          { id: uid("a"), text: `You started a family note: ${title.trim()}`, minutesAgo: 0 },
-          ...s.family.activity,
-        ],
-      },
-    }));
-    return { ok: true as const, id, errs: {} };
+
+  /** DELETE /family/shared/{id}. */
+  async stopSharing(id: string): Promise<Result> {
+    if (isDemo()) {
+      demo.stopSharing(id);
+      return ok();
+    }
+    const item = get().family.items.find((i) => i.id === id);
+    try {
+      await familyApi.stop(item?.sharedId ?? id);
+      set((s) => ({
+        ...s,
+        family: { ...s.family, items: s.family.items.filter((i) => i.id !== id) },
+      }));
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
   },
-  editNote(id: string, title: string, body: string) {
-    set((s) => ({
-      ...s,
-      family: {
-        ...s.family,
-        notes: s.family.notes.map((n) =>
-          n.id === id
-            ? {
-                ...n,
-                title,
-                body,
-                versions: [
-                  { id: uid("v"), title: n.title, body: n.body, by: "me", minutesAgo: 0 },
-                  ...n.versions,
-                ],
-              }
-            : n,
-        ),
-        activity: [
-          { id: uid("a"), text: `You edited ${title}`, minutesAgo: 0 },
-          ...s.family.activity,
-        ],
-      },
-    }));
+
+  /** POST /family/notes. The PRD's messages for a missing title or text come first. */
+  async createNote(title: string, body: string): Promise<NoteResult> {
+    if (isDemo()) return demo.createNote(title, body);
+    const errs = noteErrors(title, body);
+    if (Object.keys(errs).length) return { ok: false, errs };
+    try {
+      const id = createdId(await familyApi.createNote({ title: title.trim(), body: body.trim() }));
+      void changed();
+      if (!id) return { ok: false, errs: {}, error: SERVER_FAULT_MESSAGE };
+      return { ok: true, id, errs: {} };
+    } catch (e) {
+      const f = failure(e);
+      return { ok: false, errs: f.errs ?? {}, error: f.error };
+    }
   },
-  restore(noteId: string, versionId: string) {
-    set((s) => ({
-      ...s,
-      family: {
-        ...s.family,
-        notes: s.family.notes.map((n) => {
-          if (n.id !== noteId) return n;
-          const v = n.versions.find((x) => x.id === versionId);
-          if (!v) return n;
-          return {
-            ...n,
-            title: v.title,
-            body: v.body,
-            versions: [
-              { id: uid("v"), title: n.title, body: n.body, by: "me", minutesAgo: 0 },
-              ...n.versions,
-            ],
-          };
-        }),
-        activity: [
-          { id: uid("a"), text: "You restored an earlier version of a note", minutesAgo: 0 },
-          ...s.family.activity,
-        ],
-      },
-    }));
+
+  /** PUT /family/notes/{id}. Shown at once; taken back if the API refuses. */
+  async editNote(id: string, title: string, body: string): Promise<Result> {
+    if (isDemo()) {
+      demo.editNote(id, title, body);
+      return ok();
+    }
+    const before = get().family.notes.find((n) => n.id === id && !n.past);
+    const put = (t: string, b: string) =>
+      set((s) => ({
+        ...s,
+        family: {
+          ...s.family,
+          notes: s.family.notes.map((n) =>
+            n.id === id && !n.past ? { ...n, title: t, body: b } : n,
+          ),
+        },
+      }));
+    put(title, body);
+    try {
+      await familyApi.editNote(id, { title, body });
+      void changed();
+      return ok();
+    } catch (e) {
+      if (before) put(before.title, before.body);
+      return failure(e);
+    }
+  },
+
+  /** POST /family/notes/{id}/history/{versionId}/restore. */
+  async restore(noteId: string, versionId: string): Promise<Result> {
+    if (isDemo()) {
+      demo.restore(noteId, versionId);
+      return ok();
+    }
+    try {
+      await familyApi.restore(noteId, versionId);
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
+  },
+
+  /** DELETE /family/past-notes/{id}: a Past family note is the member's own to delete. */
+  async deletePast(id: string): Promise<Result> {
+    try {
+      await familyApi.deletePast(id);
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
+  },
+
+  /** PUT /family/shared/{id}/list: a partner's list shared with Edit access. */
+  async saveSharedList(
+    sharedId: string,
+    list: { type: string; date?: string },
+    questions: AppointmentQuestion[],
+  ): Promise<Result> {
+    try {
+      await familyApi.saveList(sharedId, {
+        appointmentType: apiAppointmentType(list.type),
+        appointmentDate: list.date ?? null,
+        questions: questions.map(({ topic, text }) => ({ topic, text })),
+      });
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
   },
 };

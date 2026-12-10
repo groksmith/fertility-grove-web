@@ -136,3 +136,24 @@ test("in the demo, the Grove Guide answers and makes lists offline", async ({ pa
   await expect(page.getByRole("heading", { name: "Test results" })).toBeVisible();
   expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
 });
+
+test("in the demo, the family space shares and keeps notes offline", async ({ page }) => {
+  await mockApi(page);
+  const calls = memberCalls(page);
+  await page.goto("/demo", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Annie, six weeks in/ }).click();
+  await page.waitForURL("**/feed");
+  await page.goto("/family", { waitUntil: "networkidle" });
+  // The demo's partner: invite, then the prototype's stand-in acceptance.
+  await page.getByLabel("Partner's email").fill("sam@grove.test");
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await page.getByRole("button", { name: "Simulate acceptance" }).click();
+  await page.getByRole("button", { name: "New family note" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title").fill("Our plan");
+  await dialog.getByLabel("Note").fill("Call the clinic on Monday.");
+  await dialog.getByRole("button", { name: "Save note" }).click();
+  await page.waitForURL(/\/family\/notes\/fn-/);
+  await expect(page.getByRole("heading", { name: "Our plan" })).toBeVisible();
+  expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
+});

@@ -232,6 +232,96 @@ const APPOINTMENT_LIST = {
   updatedAt: NOW,
 };
 
+// Family space (PRD §7a): Annie shares her list; Sam (the partner) shares one View only.
+const PARTNER_LINKED = {
+  isLinked: true,
+  partnerFirstName: "Sam",
+  linkedAt: NOW,
+  showLinkedPartner: false,
+  invites: [],
+};
+const SHARED_MINE = {
+  id: "66666666-6666-4666-8666-000000000001",
+  kind: "AppointmentList",
+  itemId: APPOINTMENT_LIST.id,
+  title: "Test results questions",
+  access: "View",
+  note: null,
+  sharedAt: NOW,
+  updatedAt: NOW,
+  sharedByMe: true,
+  ownerFirstName: "Annie",
+  canEdit: true,
+};
+const SHARED_PARTNER = {
+  id: "66666666-6666-4666-8666-000000000002",
+  kind: "AppointmentList",
+  itemId: "66666666-6666-4666-8666-000000000020",
+  title: "Egg retrieval questions",
+  access: "View",
+  note: "For Thursday",
+  sharedAt: NOW,
+  updatedAt: NOW,
+  sharedByMe: false,
+  ownerFirstName: "Sam",
+  canEdit: false,
+};
+const SHARED_PARTNER_DETAIL = {
+  ...SHARED_PARTNER,
+  list: {
+    appointmentType: "EggRetrieval",
+    appointmentDate: "2027-01-20",
+    questions: [
+      { topic: "The day", text: "How long does retrieval take?" },
+      { topic: "After", text: "When will we hear how many eggs?" },
+    ],
+    history: [],
+  },
+  journey: null,
+  article: null,
+  guideAnswer: null,
+};
+const FAMILY_NOTE = {
+  id: "66666666-6666-4666-8666-000000000010",
+  title: "Clinic questions",
+  body: "Ask about the transfer date.",
+  createdAt: NOW,
+  createdByMe: true,
+  createdByFirstName: "Annie",
+  updatedAt: NOW,
+  history: [
+    {
+      id: "66666666-6666-4666-8666-000000000011",
+      title: "Clinic questions",
+      body: "Ask about timing.",
+      savedAt: NOW,
+      savedByMe: false,
+      savedByFirstName: "Sam",
+      restoredFromId: null,
+    },
+  ],
+};
+const FAMILY_ACTIVITY = {
+  items: [
+    {
+      id: "66666666-6666-4666-8666-000000000030",
+      action: "Shared",
+      itemKind: "AppointmentList",
+      itemId: SHARED_PARTNER.itemId,
+      itemTitle: SHARED_PARTNER.title,
+      occurredAt: NOW,
+      byMe: false,
+      byFirstName: "Sam",
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  totalCount: 1,
+  totalPages: 1,
+  hasPreviousPage: false,
+  hasNextPage: false,
+};
+
 const MEMBER_PROFILE = {
   handle: "maya_m",
   displayName: "@maya_m",
@@ -306,6 +396,23 @@ const GETS: [RegExp, unknown][] = [
     ],
   ],
   [/^\/guide\/appointment-questions\/[^/]+$/, APPOINTMENT_LIST],
+  [/^\/family\/shared$/, [SHARED_MINE, SHARED_PARTNER]],
+  [/^\/family\/shared\/[^/]+$/, SHARED_PARTNER_DETAIL],
+  [
+    /^\/family\/notes$/,
+    [
+      {
+        id: FAMILY_NOTE.id,
+        title: FAMILY_NOTE.title,
+        updatedAt: NOW,
+        updatedByMe: true,
+        updatedByFirstName: "Annie",
+      },
+    ],
+  ],
+  [/^\/family\/notes\/[^/]+$/, FAMILY_NOTE],
+  [/^\/family\/past-notes$/, []],
+  [/^\/family\/activity$/, FAMILY_ACTIVITY],
   [
     /^\/auth\/sign-up-status$/,
     { isPaused: false, isInviteOnly: true, isInviteValid: false, canSignUp: false },
@@ -518,6 +625,11 @@ export const fixtures = {
   GUIDE_EXCHANGE,
   GUIDE_STARTERS,
   APPOINTMENT_LIST,
+  PARTNER_LINKED,
+  SHARED_MINE,
+  SHARED_PARTNER,
+  SHARED_PARTNER_DETAIL,
+  FAMILY_NOTE,
 };
 
 /** Answer every API request from the fixtures. Unknown reads get 404; writes succeed with 204. */

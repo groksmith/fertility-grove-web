@@ -19,6 +19,7 @@ import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { APPOINTMENT_TYPES } from "@/config/options";
 import { creditSettings, creditTotal, useCredits } from "@/features/credits";
+import { useSharedItems } from "@/features/family";
 import { appointmentListSchema, guideService, useAppointmentLists } from "@/features/guide";
 import { useStore } from "@/lib/mock-server";
 import { CRISIS_REPLY } from "@/lib/rules/guide";
@@ -35,6 +36,8 @@ export default function AppointmentsPage() {
   });
   useCredits();
   const listsQuery = useAppointmentLists();
+  // "Shared with partner" on each row.
+  useSharedItems(s.partner.linked);
   const [outOfCredits, setOutOfCredits] = useState(false);
   const [crisis, setCrisis] = useState(false);
   const [making, setMaking] = useState(false);
