@@ -123,6 +123,10 @@ The PRD leaves these open (§18, §27), so the prototype uses labelled samples:
 
 ### Design skills used
 
+All of these except `impeccable` are now vendored in `.claude/skills/` and are the
+only skills used here; a hook refuses personal and account skills (`.claude/CLAUDE.md`, "Only what
+every dev has").
+
 | Skill | How it was used |
 |---|---|
 | `design-taste-frontend` | Page run for the landing page (direction "one motif", seed 1576100232) and the app-screen run (style "pastel-consumer", seed 657692864); inspector and lint gates |
@@ -169,7 +173,7 @@ CI runs all four on every pull request and on pushes to `development` and `main`
 
 ## Deployment
 
-Same pipeline as `pharos-web`: AWS Lambda for the server, S3 + CloudFront for static files.
+AWS Lambda for the server, S3 + CloudFront for static files.
 
 | Branch | Workflow | Environment |
 |---|---|---|
@@ -184,7 +188,7 @@ to the bucket and clears the CloudFront cache. Secrets: `DOTENV_DEVELOPMENT` / `
 written in the workflow files.
 
 Conventions (folder layout, dependency
-flow, naming, imports) match `pharos-web` and are written up in
+flow, naming, imports) are written up in
 `.claude/CLAUDE.md`.
 
 ## Stack

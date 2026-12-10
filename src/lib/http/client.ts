@@ -1,6 +1,6 @@
 /* The one way the browser talks to the API (`/api/v1`). Bearer auth with a single refresh in flight,
    ProblemDetails → ApiRequestError, the account-wide 403 gates routed centrally, and the crisis
-   header surfaced on every response. Modelled on pharos-web's `lib/http.client.ts`. */
+   header surfaced on every response. */
 
 import { env } from "@/config/env";
 import { ApiRequestError, NetworkError, parseProblem } from "./errors";

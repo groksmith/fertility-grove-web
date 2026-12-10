@@ -57,3 +57,6 @@ next-env.d.ts
 
 # design tooling working files
 .taste-skill/
+
+# skill-creator test runs
+.claude/skills/*-workspace/

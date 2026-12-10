@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# sync-docs.sh — pull the SPECIFIC backend reference docs this repo depends on (as pharos-web).
+# sync-docs.sh — pull the SPECIFIC backend reference docs this repo depends on.
 #
 # fertility-grove-backend is the single source of truth for the shared reference docs:
 #   prd.md, api-handoff.md, implementation-plan.md
