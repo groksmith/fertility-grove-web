@@ -69,7 +69,8 @@ function itemHref(i: FamilyItem) {
       ? `/guide/appointments/${i.refId}?shared=${i.sharedId}`
       : `/guide/appointments/${i.refId}`;
   }
-  return null;
+  // A journey summary and a Guide answer are View only: one read-only page shows both.
+  return `/family/shared/${i.sharedId ?? i.id}`;
 }
 
 function Invite({ s }: { s: State }) {

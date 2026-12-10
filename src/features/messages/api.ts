@@ -9,6 +9,8 @@ export interface ConversationDto {
   otherMemberDisplayName: string | null;
   otherMemberAvatarCode: string | null;
   otherMemberTreeLevel: string;
+  /** Set only for the Fertility Grove Support account (PRD §6, the team badge). */
+  otherMemberTeamBadge?: string | null;
   lastMessagePreview: string | null;
   lastMessageIsMine: boolean;
   lastMessageHasPost: boolean;

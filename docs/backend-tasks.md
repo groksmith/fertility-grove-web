@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B26** / **O3**.
+The next new ask is **B27** / **O3**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -397,6 +397,11 @@ not built (waiting on D4) and documents none of it. The web app now uses them.
   (the whole list, who saved it, when)? Confirm restoring
   (`POST /family/shared/{id}/list/history/{versionId}/restore`) is the owner's only. The screen for
   it waits on the PO (Q3).
+- **Shared Guide answers and journey summaries** (PRD §7a): the detail's `journey` and
+  `guideAnswer` blocks aren't written up. The web app now shows both read-only, and shares a Guide
+  answer with `kind: "GuideAnswer"`, `itemId` = the exchange id from the chat, `access: "View"`.
+  Confirm that is the id you expect, that a crisis answer is refused (the PRD keeps those chats
+  private; the web app doesn't offer it), and that `journey` holds onboarding codes.
 
 **Today:** the web app works from the swagger with the guesses above. Kinds and access are read
 whatever their case or separators; an unknown activity `action` reads "{who} updated {item}".
@@ -420,6 +425,17 @@ plus the API's groups and posts.
 
 **FE follow-up when shipped:** show the crisis resources if asked; add articles in
 `src/lib/sitemap.ts`.
+
+## B26 — The Fertility Grove team badge: which values
+
+The web app now reads `teamBadge` (`GET /members/{handle}`) and `otherMemberTeamBadge`
+(`GET /conversations`) and shows the "Fertility Grove team" badge (PRD §6: only the Support
+account carries it). Neither field is in `api-handoff.md`, and the swagger gives no values.
+- **Values:** what the strings are. The web app treats any non-empty value as the team badge.
+- **Elsewhere:** should posts, comments and message threads carry it too? Today only those two
+  answers do, so the badge doesn't show beside a Support account's comment or in an open thread.
+
+**Today:** the badge shows on the Support account's profile and in the conversation list.
 
 ## O2 — Set the web app's public address per deploy
 

@@ -43,3 +43,12 @@ test("signing in calls the API and lands on the feed", async ({ page, context })
   expect((await login).postDataJSON()).toMatchObject({ email: "annie.m@grove.test" });
   await expect(page).toHaveURL(/\/feed$/);
 });
+
+test("the Support account's profile carries the Fertility Grove team badge", async ({ page }) => {
+  const { MEMBER_PROFILE } = fixtures;
+  await page.route(`**/api/v1/members/${MEMBER_PROFILE.handle}`, (route) =>
+    route.fulfill({ json: { ...MEMBER_PROFILE, teamBadge: "FertilityGroveTeam" } }),
+  );
+  await page.goto(`/u/${MEMBER_PROFILE.handle}`, { waitUntil: "networkidle" });
+  await expect(page.getByText("Fertility Grove team").first()).toBeVisible();
+});

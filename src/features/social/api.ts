@@ -27,6 +27,8 @@ export interface MemberProfileDto {
     canRequest: boolean;
   } | null;
   showsPartnerBadge: boolean;
+  /** Set only on the Fertility Grove Support account (PRD §6, the team badge). */
+  teamBadge?: string | null;
 }
 
 export interface MemberItemDto {

@@ -222,6 +222,38 @@ test("rating an answer and deleting a chat go to the API", async ({ page }) => {
   await expect(page.getByText("Chat deleted")).toBeVisible();
 });
 
+test("an answer can be shared with a linked partner, View only", async ({ page }) => {
+  await signIn(page, { "GET /profile/me/partner": fixtures.PARTNER_LINKED });
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Share with partner" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("They can read it in your family space.")).toBeVisible();
+  const shared = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/family/shared"),
+  );
+  await dialog.getByRole("button", { name: "Share", exact: true }).click();
+  expect((await shared).postDataJSON()).toEqual({
+    kind: "GuideAnswer",
+    itemId: GUIDE_EXCHANGE.id,
+    access: "View",
+    note: null,
+  });
+  await expect(page.getByText("Shared with Sam")).toBeVisible();
+});
+
+test("a crisis reply can't be shared", async ({ page }) => {
+  await signIn(page, {
+    "GET /profile/me/partner": fixtures.PARTNER_LINKED,
+    [`GET /guide/chats/${GUIDE_CHAT.id}`]: {
+      ...GUIDE_CHAT,
+      exchanges: [{ ...GUIDE_EXCHANGE, outcome: "Crisis", showCrisisResources: true }],
+    },
+  });
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  await expect(page.getByText(GUIDE_EXCHANGE.question).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share with partner" })).toHaveCount(0);
+});
+
 test("making a list asks the Guide, saves it, and opens it", async ({ page }) => {
   const list = { ...APPOINTMENT_LIST, id: NEW_LIST, appointmentType: "EggRetrieval" };
   await signIn(page, {

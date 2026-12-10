@@ -12,7 +12,7 @@ Once a question is answered **and** the app has been updated to match, it is rem
 When an answer needs backend work first, that work is tracked in `docs/backend-tasks.md` and the
 question is removed here.
 
-The next new question is **Q4**.
+The next new question is **Q5**.
 
 ---
 
@@ -81,4 +81,32 @@ already have this: a "Versions" panel beside the note, with "Restore this versio
 3. Leave it until after launch.
 
 We suggest 1: it matches family notes, so members already know how it works.
+
+## Q4 — Sharing a Grove Guide answer with your partner
+
+**The situation:** the spec lets a member share single Grove Guide answers with their partner, and
+lets partners see each other's journey summary. Until now the app couldn't share an answer, and a
+shared answer or journey summary showed in the family space as a title that didn't open.
+
+**What the spec says:** "Single Grove Guide answers the member picks" and "Journey summary" can be
+shared with a partner, View only. It doesn't say where the member picks an answer, or what the
+partner sees when they open one.
+
+**What the app does now:**
+- Under each Grove Guide answer, next to "Helpful" and "Not helpful", there is a "Share with
+  partner" button. It asks "Share this answer with Sam? They can read it in your family space.
+  They can't see the rest of this chat." Answers that showed crisis resources can't be shared:
+  those chats stay private.
+- In the family space, a shared answer or journey summary now opens a simple read-only page: the
+  question and the answer, or the stage, treatments, next treatment date, diagnosis and path.
+- The line under the chat list, "Your chats stay private. Nobody else, including your partner,
+  sees them.", now ends "…unless you share an answer."
+
+**What we need you to decide:**
+1. Keep it as it is.
+2. Move "Share with partner" somewhere else, for example into a "…" menu on the answer.
+3. Change the wording of the share question or the privacy line.
+
+We suggest 1: the button sits with the other things you can do with an answer, and the privacy line
+stays true.
 

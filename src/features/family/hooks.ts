@@ -2,8 +2,10 @@
    which the family screens read. */
 
 import { daysSince, familyAccess, familyKind, minutesSince } from "@/lib/api/enums";
+import { labelsOf } from "@/lib/api/options";
 import { useCachedQuery } from "@/lib/api/query";
 import { isApiId } from "@/lib/api/samples";
+import { paragraphs } from "@/lib/format";
 import type { State } from "@/lib/mock-server";
 import type { FamilyActivity, FamilyItem, FamilyNote, NoteVersion } from "@/types/domain";
 import {
@@ -12,6 +14,7 @@ import {
   type FamilyNoteVersionDto,
   familyApi,
   type PastNoteDto,
+  type SharedItemDetailDto,
   type SharedItemDto,
 } from "./api";
 
@@ -30,6 +33,57 @@ const withFamily = (s: State, family: Partial<State["family"]>): State => ({
   ...s,
   family: { ...s.family, ...family },
 });
+
+/** What a shared journey summary or Grove Guide answer shows (PRD §7a, View only). */
+export interface SharedView {
+  kind: "journey-summary" | "guide-answer";
+  title: string;
+  /** "you", or the partner's first name. */
+  sharedBy: string;
+  daysAgo: number;
+  journey?: {
+    stages: string[];
+    treatments: string[];
+    nextDate: string;
+    diagnoses: string[];
+    paths: string[];
+  };
+  answer?: { question: string; paragraphs: string[]; askedAt: string };
+}
+
+/** GET /family/shared/{id} as the read-only page shows it; undefined for any other kind. */
+export function toSharedView(d: SharedItemDetailDto): SharedView | undefined {
+  const kind = familyKind(d.kind);
+  if (kind !== "journey-summary" && kind !== "guide-answer") return undefined;
+  const base = {
+    kind,
+    title: d.title ?? "",
+    sharedBy: d.sharedByMe ? "you" : d.ownerFirstName || "your partner",
+    daysAgo: daysSince(d.updatedAt),
+  } as const;
+  if (kind === "journey-summary") {
+    const j = d.journey;
+    return {
+      ...base,
+      journey: {
+        stages: labelsOf(j?.journeyStages),
+        treatments: labelsOf(j?.treatments),
+        nextDate: j?.nextTreatmentDate ?? "",
+        diagnoses: labelsOf(j?.diagnoses),
+        paths: labelsOf(j?.paths),
+      },
+    };
+  }
+  const a = d.guideAnswer;
+  return {
+    ...base,
+    answer: {
+      question: a?.question ?? d.title ?? "",
+      paragraphs: paragraphs(a?.answer),
+      askedAt: a?.askedAt ?? d.sharedAt,
+    },
+  };
+}
 
 /** A shared item, or undefined for a kind the screens don't know. */
 export function toItem(d: SharedItemDto): FamilyItem | undefined {

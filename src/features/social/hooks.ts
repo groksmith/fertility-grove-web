@@ -39,7 +39,11 @@ function withProfile(s: State, d: MemberProfileDto): State {
     paths,
     shareJourney: stages.length + diagnoses.length + paths.length > 0,
     followers: d.followerCount,
-    badges: [...badgesOf(d.mentor?.badge), ...(d.showsPartnerBadge ? (["partner"] as const) : [])],
+    badges: [
+      ...(d.teamBadge ? (["team"] as const) : []),
+      ...badgesOf(d.mentor?.badge),
+      ...(d.showsPartnerBadge ? (["partner"] as const) : []),
+    ],
     canMessage: d.canMessage,
     canRequestMentor: d.mentor?.canRequest,
     mentor: d.mentor

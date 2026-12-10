@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activityText, toItem, toNote } from "./hooks";
+import { registerLabels } from "@/lib/api/options";
+import { activityText, toItem, toNote, toSharedView } from "./hooks";
 
 const shared = {
   id: "s1",
@@ -75,5 +76,58 @@ describe("family space mapping", () => {
       ["v2", "partner"],
       ["v1", "me"],
     ]);
+  });
+});
+
+describe("shared journey summaries and Guide answers", () => {
+  const detail = { ...shared, list: null };
+
+  it("reads a journey summary's codes as the onboarding words", () => {
+    registerLabels(["Trying to conceive", "IVF", "PCOS", "IVF with my own eggs"]);
+    const v = toSharedView({
+      ...detail,
+      kind: "JourneySummary",
+      title: "Sam's journey",
+      journey: {
+        journeyStages: ["trying_to_conceive"],
+        treatments: ["ivf"],
+        nextTreatmentDate: "2027-01-12",
+        diagnoses: ["pcos"],
+        paths: [],
+      },
+    });
+    expect(v).toMatchObject({
+      kind: "journey-summary",
+      sharedBy: "Sam",
+      journey: {
+        stages: ["Trying to conceive"],
+        treatments: ["IVF"],
+        nextDate: "2027-01-12",
+        diagnoses: ["PCOS"],
+        paths: [],
+      },
+    });
+  });
+
+  it("splits a Guide answer into paragraphs, and says who shared it", () => {
+    const v = toSharedView({
+      ...detail,
+      kind: "GuideAnswer",
+      sharedByMe: true,
+      guideAnswer: {
+        question: "What is AMH?",
+        answer: "One.\n\nTwo.",
+        askedAt: "2026-12-02T00:00:00Z",
+      },
+    });
+    expect(v).toMatchObject({
+      kind: "guide-answer",
+      sharedBy: "you",
+      answer: { question: "What is AMH?", paragraphs: ["One.", "Two."] },
+    });
+  });
+
+  it("leaves other kinds to their own pages", () => {
+    expect(toSharedView(detail)).toBeUndefined();
   });
 });

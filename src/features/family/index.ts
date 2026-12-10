@@ -3,6 +3,8 @@
 export {
   activityText,
   familyKeys,
+  type SharedView,
+  toSharedView,
   useFamilyActivity,
   useFamilyNote,
   useFamilyNotes,

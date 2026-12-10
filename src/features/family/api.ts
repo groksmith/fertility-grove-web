@@ -29,6 +29,17 @@ export interface SharedItemDetailDto extends SharedItemDto {
     appointmentDate: string | null;
     questions: SharedQuestionDto[] | null;
   } | null;
+  /** A shared journey summary: onboarding codes, read with `labelsOf`. */
+  journey?: {
+    journeyStages: string[] | null;
+    treatments: string[] | null;
+    nextTreatmentDate: string | null;
+    diagnoses: string[] | null;
+    paths: string[] | null;
+  } | null;
+  article?: { id: string; title: string | null; summary: string | null } | null;
+  /** A shared Grove Guide answer (one exchange). */
+  guideAnswer?: { question: string | null; answer: string | null; askedAt: string } | null;
 }
 
 export interface FamilyNoteSummaryDto {

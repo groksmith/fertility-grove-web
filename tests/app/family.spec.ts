@@ -148,3 +148,63 @@ test("a list the partner shares with Edit saves through the share", async ({ pag
   });
   await expect(page.getByRole("button", { name: "Delete list" })).toHaveCount(0);
 });
+
+test("a shared journey summary and Guide answer open read-only", async ({ page }) => {
+  const journey = {
+    ...SHARED_PARTNER,
+    id: "66666666-6666-4666-8666-000000000031",
+    kind: "JourneySummary",
+    itemId: "66666666-6666-4666-8666-000000000032",
+    title: "Sam's journey summary",
+    note: null,
+  };
+  const answer = {
+    ...journey,
+    id: "66666666-6666-4666-8666-000000000033",
+    kind: "GuideAnswer",
+    itemId: "66666666-6666-4666-8666-000000000034",
+    title: "What does a low AMH mean?",
+  };
+  const blank = { list: null, journey: null, article: null, guideAnswer: null };
+  await signIn(page, {
+    ...LINKED,
+    "GET /family/shared": [journey, answer],
+    [`GET /family/shared/${journey.id}`]: {
+      ...journey,
+      ...blank,
+      journey: {
+        journeyStages: ["pursuing_treatment"],
+        treatments: ["ivf"],
+        nextTreatmentDate: "2027-01-12",
+        diagnoses: ["pcos"],
+        paths: [],
+      },
+    },
+    [`GET /family/shared/${answer.id}`]: {
+      ...answer,
+      ...blank,
+      guideAnswer: {
+        question: answer.title,
+        answer: "AMH is one sign of egg supply.\n\nIt doesn't measure egg quality.",
+        askedAt: "2026-12-02T12:00:00Z",
+      },
+    },
+  });
+  const health = watchPageHealth(page);
+  await page.goto("/family", { waitUntil: "networkidle" });
+
+  await page.getByRole("link", { name: journey.title }).click();
+  await expect(page.getByRole("heading", { name: journey.title })).toBeVisible();
+  await expect(page.getByText("Shared by Sam", { exact: false })).toBeVisible();
+  await expect(page.getByText("Pursuing treatment")).toBeVisible();
+  await expect(page.getByText("PCOS")).toBeVisible();
+  await expect(page.getByText("January 12, 2027")).toBeVisible();
+  await expect(page.getByText("Not shared")).toBeVisible();
+
+  await page.goto("/family", { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: answer.title }).click();
+  await expect(page.getByRole("heading", { name: answer.title })).toBeVisible();
+  await expect(page.getByText("It doesn't measure egg quality.")).toBeVisible();
+  await expect(page.getByText("AI, not a doctor.", { exact: false })).toBeVisible();
+  expect(health.problems).toEqual([]);
+});

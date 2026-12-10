@@ -3,6 +3,7 @@
 import { appointmentType, daysSince, guideReplyKind } from "@/lib/api/enums";
 import { useCachedQuery } from "@/lib/api/query";
 import { isApiId } from "@/lib/api/samples";
+import { paragraphs } from "@/lib/format";
 import type { State } from "@/lib/mock-server";
 import { CRISIS_REPLY } from "@/lib/rules/guide";
 import type { AppointmentList, GuideChat, GuideTurn } from "@/types/domain";
@@ -23,11 +24,7 @@ export const guideKeys = {
 };
 
 /** The answer's paragraphs (the API sends one text, paragraphs split by a blank line). */
-export const paragraphs = (text: string | null | undefined) =>
-  (text ?? "")
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+export { paragraphs };
 
 const links = (list: GuideLinkDto[] | null | undefined) => list ?? [];
 

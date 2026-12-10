@@ -5,7 +5,7 @@
    the conversation on the right, the question box always in reach. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BookOpen, CalendarCheck, Plus, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { BookOpen, CalendarCheck, Plus, ThumbsDown, ThumbsUp, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { creditSettings, creditsLow, creditTotal, useCredits } from "@/features/credits";
+import { familyService, useSharedItems } from "@/features/family";
 import { useGroups } from "@/features/groups";
 import {
   GUIDE_STARTERS,
@@ -48,6 +49,24 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
   const rate = async (rating: "helpful" | "not-helpful", reason?: string) => {
     const r = await guideService.rate(chatId, turn.id, rating, reason);
     if (!r.ok) toast(r.error);
+  };
+  // PRD §7a: a member can share single Guide answers with their partner, View only. A crisis
+  // reply stays private (PRD §17).
+  const partner = useStore((s) => s.partner);
+  const shared = useStore((s) =>
+    s.family.items.some((i) => i.kind === "guide-answer" && i.refId === turn.id),
+  );
+  const [shareOpen, setShareOpen] = useState(false);
+  const share = async () => {
+    const r = await familyService.share({
+      kind: "guide-answer",
+      refId: turn.id,
+      title: turn.question,
+      access: "view",
+    });
+    if (!r.ok) return toast(r.error);
+    setShareOpen(false);
+    toast(`Shared with ${partner.firstName}`);
   };
   return (
     <li className="rise space-y-3">
@@ -141,6 +160,15 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
           </span>
         )}
         <span className="flex-1" />
+        {turn.kind !== "crisis" && !shared && (
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 font-semibold text-ink-soft hover:text-ink"
+          >
+            <Users size={14} /> Share with partner
+          </button>
+        )}
         {turn.rating ? (
           <span>
             {turn.rating === "helpful" ? "You found this helpful" : "Thanks, that helps us improve"}
@@ -164,6 +192,29 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
           </>
         )}
       </div>
+      <Dialog open={shareOpen} onClose={() => setShareOpen(false)} title="Share with your partner">
+        {partner.linked ? (
+          <div>
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Share this answer with {partner.firstName}? They can read it in your family space.
+              They can't see the rest of this chat.
+            </p>
+            <Button className="mt-5" onClick={() => void share()}>
+              Share
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Once your partner joins with their own private account, you can share Grove Guide
+              answers with them in your family space.
+            </p>
+            <LinkButton href="/family" className="mt-5">
+              Invite your partner
+            </LinkButton>
+          </div>
+        )}
+      </Dialog>
       <Dialog open={reasonOpen} onClose={() => setReasonOpen(false)} title="What was missing?">
         <form
           onSubmit={form.handleSubmit(({ reason }) => {
@@ -197,6 +248,7 @@ function GuideScreen() {
   useCredits();
   useGroups();
   useGuideChats();
+  useSharedItems(s.partner.linked);
   const apiStarters = useStarterQuestions().data;
   // The most recent chat until the member picks one (or "New chat", which picks none).
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
@@ -322,7 +374,8 @@ function GuideScreen() {
               </ul>
             ) : (
               <p className="px-2 pt-3 pb-1 text-[13px] text-muted">
-                Your chats stay private. Nobody else, including your partner, sees them.
+                Your chats stay private. Nobody else, including your partner, sees them unless you
+                share an answer.
               </p>
             )}
             {chats.length > 0 && (
