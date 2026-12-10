@@ -141,7 +141,7 @@ function Account({ s }: { s: State }) {
     });
   };
   const pwSaved = () => {
-    // TODO(api): no change-password endpoint yet (docs/backend-tasks.md B2); the form stays a prototype.
+    // TODO(api): no change-password endpoint yet (Jira FG-54); the form stays a prototype.
     pwForm.reset({ current: "", next: "", confirm: "" });
     toast("Password changed. You've been signed out on other devices.");
   };

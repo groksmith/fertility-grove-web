@@ -1,6 +1,6 @@
 /* Moderation's shapes (PRD §19), shared by the features that show them: reports (social), removed
    posts and replies (posts) and the suspension screen (auth, settings). The swagger is the source;
-   api-handoff has no written section for them yet (docs/backend-tasks.md B21). */
+   api-handoff has no written section for them yet (Jira FG-61). */
 
 import type { ReportReason } from "@/types/domain";
 
@@ -54,7 +54,8 @@ export interface GuidelinesDto {
 }
 
 /* The report reasons as the community guidelines' codes (GET /community-guidelines), which is
-   what the API checks a report against; "Other" breaks no single rule. Unconfirmed: B21. */
+   what the API checks a report against; "Other" breaks no single rule. To replace with the
+   API's reportReason codes: Jira FG-61. */
 const REASON_CODE: Record<ReportReason, string> = {
   "Self-harm or crisis concern": "safe_messaging",
   "Medical misinformation": "medical_information",

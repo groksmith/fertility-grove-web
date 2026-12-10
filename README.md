@@ -149,11 +149,10 @@ from the running API. They are read-only inputs, not files to edit here. The scr
 and fails loudly if the backend renames a file. Override with `./scripts/sync-docs.sh <branch>` or
 `REMOTE=… SWAGGER_URL=…`.
 
-Working with the backend team and the PO happens in two files, as in pharos-web (rules in
-`.claude/skills/handoff-docs/SKILL.md`):
+Working with the backend team and the PO (rules in `.claude/skills/handoff-docs/SKILL.md`):
 
-- `docs/backend-tasks.md` — numbered asks for the backend (`B<n>`) and ops (`O<n>`). The backend
-  hands back by updating `api-handoff.md` on `dev`; we pull it with `yarn sync:docs`.
+- Backend and ops asks are Jira tasks on the FG board (`[Web][BE…]`). The backend hands back by
+  updating `api-handoff.md` on `dev`; we pull it with `yarn sync:docs`.
 - `docs/po-questions.md` — questions for the Product Owner, in plain words (`Q<n>`), only where the
   spec is silent, unclear or contradicts itself.
 

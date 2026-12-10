@@ -21,17 +21,17 @@ auth, onboarding, profile and settings, groups, posts, stories, follows, matchin
 messages, notifications, partners, Learn, guest browsing, AI credits (balance, packs, Stripe
 checkout), the Grove Guide (answers streamed as server-sent events via `httpClient.stream`, chats,
 ratings, appointment lists), the family space (shared items, family notes, activity; swagger only,
-B24), Help content (answers, community guidelines), the public sitemap and the member side of
+Jira FG-63), Help content (answers, community guidelines), the public sitemap and the member side of
 moderation (reports, appeals, suspension; DTOs in
 `src/lib/api/moderation.ts`). Each domain is a
 `src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What the web app
 doesn't call yet — the support inbox — stays on the local store
-in `src/lib/mock-server/` (marked `TODO(api)`; tracked as `docs/backend-tasks.md` B9). That store
+in `src/lib/mock-server/` (marked `TODO(api)`; tracked as Jira FG-55). That store
 is also the **client cache**: queries map API answers into its collections, so the approved screens
 and their selectors read the same shapes as before.
 
 Three rules keep the approved prototype UI visible while the backend fills in:
-- **Samples while empty** (`src/lib/api/samples.ts`, B20): when an unfiltered catalogue list
+- **Samples while empty** (`src/lib/api/samples.ts`; launch content: Jira FG-65): when an unfiltered catalogue list
   (Learn articles, groups, success stories, the public feed, the member's For you feed, peer,
   mentor and group matches) answers empty, the prototype's seed items stand in, marked
   `sample: true`, tagged "Sample" (`SampleTag`) and **read-only**. Services answer
@@ -40,8 +40,8 @@ Three rules keep the approved prototype UI visible while the backend fills in:
   notifications, the member's own posts, Sunlight history) never get samples.
 - **Prototype values while empty** (`src/lib/api/prototype-fill.ts`): a field the API doesn't send
   yet (another member's Sunlight, "Who it's for", posts this week, a mentor's topics and places, an
-  article's next review date) shows the prototype's value, never hidden, blank or 0, and has a
-  `B<n>`. The helpers return `{ value, sample }`; a real API value always wins. A filled block gets
+  article's next review date) shows the prototype's value, never hidden, blank or 0, and cites its Jira
+  task (`Jira FG-<n>`) or says "not in the PRD, no backend ask". The helpers return `{ value, sample }`; a real API value always wins. A filled block gets
   `SampleTag`, a filled inline count or date `SampleValue` (dotted underline + the sample note).
   When the backend sends them, the PO asks for all of it to go at once: delete the module and its
   call sites (grep `prototype-fill`).
@@ -90,10 +90,11 @@ disagree, ask which one wins (a PO question) rather than picking one.
 **Working documents, one per audience** (rules → `handoff-docs`; guarded by `src/docs-rules.test.ts`,
 each check skipped while its file does not exist): `docs/fe-tasks.md` (for us, temporary — delete each
 task when done, the file when empty) · `docs/po-questions.md` (for the PO, plain words; no ids, `§`
-references, codes or endpoints; `Q<n>`) · `docs/backend-tasks.md` (`B<n>` backend / `O<n>` ops asks,
-each opening with the PO's answer when there is one; the backend hands back by updating
-`api-handoff.md` on `dev`, which `yarn sync:docs` pulls). Numbers are never reused; each file's header
-holds the next free one.
+references, codes or endpoints; `Q<n>`) · **backend and ops asks are Jira tasks** on the FG board
+(`[Web][BE…]`, assigned to the backend lead; PRD rules only, each built on the PO's answer when there
+is one; code cites them as `Jira FG-<n>`; the backend hands back by updating `api-handoff.md` on
+`dev`, which `yarn sync:docs` pulls). There is no backend-asks file in the repo. Q numbers are never
+reused; the PO file's header holds the next free one.
 
 ## Commands
 
@@ -231,7 +232,7 @@ public/
 `src/app/icon.png` and `apple-icon.png` are Next metadata file conventions and stay in `app/`, as do
 `sitemap.ts` (public pages plus the API's `/public/sitemap`, built by `lib/sitemap.ts`) and
 `robots.ts` (keeps member routes out; a new member route goes in its list). Both use `env.siteUrl`
-(`NEXT_PUBLIC_SITE_URL`, ops O2).
+(`NEXT_PUBLIC_SITE_URL`, set per deploy).
 
 **Dependency flow:** `app/ → features/ → lib/ → config/ → types/`, with `components/` below app:
 `app` → features, all components, lib, config, hooks, types · `components/common` → features, ui,

@@ -356,7 +356,7 @@ export default function GroupPage() {
             )}
           </div>
           <aside className="space-y-4">
-            {/* TODO(api): B11. The prototype's line stands in while the group has none. */}
+            {/* TODO(api): Jira FG-60. The prototype's line stands in while the group has none. */}
             {whoFor.value && (
               <Panel
                 className="relative overflow-hidden border-transparent p-5"

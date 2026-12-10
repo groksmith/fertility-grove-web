@@ -1,5 +1,5 @@
 /* The AI credits endpoints (PRD §18). GET /credits is in api-handoff (Grove Guide); checkout,
-   confirm and history are shapes from the swagger only (docs/backend-tasks.md B22). */
+   confirm and history are shapes from the swagger only (Jira FG-64). */
 
 import { httpClient } from "@/lib/http";
 

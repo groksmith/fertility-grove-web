@@ -106,7 +106,7 @@ export default function ArticlePage() {
               </p>
               <p className="mt-1 text-[14px] text-muted">
                 Last reviewed {a.lastReviewed}
-                {/* TODO(api): B15. A year after the last review stands in until the API says. */}
+                {/* Not in the PRD for members (no backend ask): a year after the last review. */}
                 {nextReview.value && (
                   <>
                     {" · "}

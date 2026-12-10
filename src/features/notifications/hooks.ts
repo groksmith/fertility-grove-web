@@ -114,8 +114,8 @@ export function useNotifications() {
       ),
     apply: (s, d, page) => {
       const fresh = d.notifications.map(toNotification);
-      // TODO(api): B18. The row shows who acted; until the API sends their avatar, someone not
-      // cached yet gets the default avatar from their handle and name (never overwriting one).
+      // The row shows who acted. The API sends no avatar (not in the PRD, no backend ask): someone
+      // not cached yet gets the default avatar from their handle and name (never overwriting one).
       const known = new Set(s.members.map((m) => m.id));
       const actors = d.notifications
         .filter((n) => n.actorHandle && !known.has(n.actorHandle))

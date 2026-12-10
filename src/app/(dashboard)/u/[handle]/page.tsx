@@ -324,7 +324,7 @@ export default function MemberPage() {
             </div>
             <div className="p-5">
               <p className="serif text-[26px] leading-none">{member.level}</p>
-              {/* TODO(api): B13. A value in their level's range stands in until the API says. */}
+              {/* TODO(api): Jira FG-57. A value in their level's range stands in until the API says. */}
               <p className="tabular mt-1 text-[14px] text-muted">
                 <SampleValue sample={sunlight.sample}>
                   {sunlight.value.toLocaleString()} Sunlight

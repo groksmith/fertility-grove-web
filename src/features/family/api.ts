@@ -1,5 +1,5 @@
 /* The family space endpoints (PRD §7a). Shapes from the swagger only: api-handoff.md has no
-   "Family space" section yet (docs/backend-tasks.md B24). */
+   "Family space" section yet (Jira FG-63). */
 
 import type { Paged } from "@/lib/api/query";
 import { httpClient } from "@/lib/http";

@@ -73,7 +73,7 @@ export default function PublicGroupPage() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* TODO(api): B11. The prototype's line stands in while the group has none. */}
+        {/* TODO(api): Jira FG-60. The prototype's line stands in while the group has none. */}
         {whoFor.value && (
           <Panel className="p-5">
             <div className="flex flex-wrap items-center gap-2">

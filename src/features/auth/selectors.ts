@@ -89,7 +89,7 @@ export function inviteLink(invite: MyInvite, origin: string) {
 }
 
 /** Who an invite code belongs to, for the invite page. Only the signed-in member's own code is
-    known: the API doesn't say whose a code is yet (docs/backend-tasks.md B5). */
+    known: the API doesn't say whose a code is (not in the PRD, so no backend ask). */
 export function inviteOwner(s: State, code: string): Member | undefined {
   if (s.me.inviteCode && s.me.inviteCode === code) return meAsMember(s);
   return undefined;

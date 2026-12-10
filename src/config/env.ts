@@ -2,7 +2,7 @@
    `.env` decides which API the bundle talks to. */
 
 const DEFAULT_API_URL = "https://api.fertilitygrove.click";
-/** Where the web app is served; set per deploy (ops O2). */
+/** Where the web app is served; set per deploy. */
 const DEFAULT_SITE_URL = "https://fertilitygrove.com";
 
 function trimSlash(url: string) {

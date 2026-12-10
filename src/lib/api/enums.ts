@@ -155,7 +155,7 @@ const OUTCOME: Record<string, GuideReplyKind> = {
 export const guideReplyKind = (outcome: string | null | undefined): GuideReplyKind =>
   OUTCOME[outcome ?? ""] ?? "answer";
 
-/* Family space (swagger only; the value lists are B24's ask). Matching ignores case and
+/* Family space (swagger only; the value lists are in Jira FG-63). Matching ignores case and
    separators, so "AppointmentList", "appointment_list" and "appointment-list" all read alike. */
 
 const squash = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[^a-z]/g, "");
