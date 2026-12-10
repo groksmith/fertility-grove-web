@@ -188,6 +188,50 @@ const PURCHASE = {
   paidAt: NOW,
 };
 
+// Grove Guide (PRD §17): one saved chat and one saved appointment list.
+const GUIDE_CHAT_ID = "77777777-7777-4777-8777-000000000001";
+const GUIDE_EXCHANGE = {
+  id: "77777777-7777-4777-8777-000000000002",
+  question: "Should I have surgery before IVF?",
+  outcome: "Answered",
+  answer: "Some people have endometriosis surgery before IVF.\n\nYour doctor weighs it with you.",
+  showCrisisResources: false,
+  articles: [{ id: ARTICLE_CARD.id, title: ARTICLE_CARD.title }],
+  groups: [{ id: GROUP.id, name: GROUP.name }],
+  creditsUsed: 1,
+  rating: null,
+  ratingReason: null,
+  askedAt: NOW,
+  label: "AI, not a doctor. Check with your doctor before acting on this.",
+};
+const GUIDE_CHAT = {
+  id: GUIDE_CHAT_ID,
+  title: "Should I have surgery before IVF?",
+  createdAt: NOW,
+  exchanges: [GUIDE_EXCHANGE],
+};
+const GUIDE_STARTERS = [
+  "What does my AMH number mean?",
+  "What should I ask at my first IVF consultation?",
+];
+const APPOINTMENT_LIST = {
+  id: "77777777-7777-4777-8777-000000000010",
+  appointmentType: "TestResults",
+  appointmentTypeLabel: "Test results",
+  appointmentDate: "2027-01-14",
+  onYourMind: null,
+  isSaved: true,
+  creditsUsed: 2,
+  questions: [
+    { topic: "Results", text: "What do my numbers mean?" },
+    { topic: "Results", text: "How do they compare with last time?" },
+    { topic: "Next steps", text: "What happens next?" },
+  ],
+  label: "AI, not a doctor. Check with your doctor before acting on this.",
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+
 const MEMBER_PROFILE = {
   handle: "maya_m",
   displayName: "@maya_m",
@@ -242,6 +286,26 @@ const GETS: [RegExp, unknown][] = [
   [/^\/community-guidelines$/, GUIDELINES],
   [/^\/credits$/, CREDITS_ME],
   [/^\/credits\/purchases$/, [PURCHASE]],
+  [
+    /^\/guide\/chats$/,
+    [{ id: GUIDE_CHAT_ID, title: GUIDE_CHAT.title, createdAt: NOW, updatedAt: NOW }],
+  ],
+  [/^\/guide\/chats\/[^/]+$/, GUIDE_CHAT],
+  [/^\/guide\/starter-questions$/, GUIDE_STARTERS],
+  [
+    /^\/guide\/appointment-questions$/,
+    [
+      {
+        id: APPOINTMENT_LIST.id,
+        appointmentType: APPOINTMENT_LIST.appointmentType,
+        appointmentTypeLabel: APPOINTMENT_LIST.appointmentTypeLabel,
+        appointmentDate: APPOINTMENT_LIST.appointmentDate,
+        questionCount: APPOINTMENT_LIST.questions.length,
+        updatedAt: NOW,
+      },
+    ],
+  ],
+  [/^\/guide\/appointment-questions\/[^/]+$/, APPOINTMENT_LIST],
   [
     /^\/auth\/sign-up-status$/,
     { isPaused: false, isInviteOnly: true, isInviteValid: false, canSignUp: false },
@@ -450,6 +514,10 @@ export const fixtures = {
   MEMBER_PROFILE,
   CREDITS_ME,
   PURCHASE,
+  GUIDE_CHAT,
+  GUIDE_EXCHANGE,
+  GUIDE_STARTERS,
+  APPOINTMENT_LIST,
 };
 
 /** Answer every API request from the fixtures. Unknown reads get 404; writes succeed with 204. */

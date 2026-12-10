@@ -17,4 +17,5 @@ export {
   NetworkError,
   SERVER_FAULT_MESSAGE,
 } from "./errors";
+export type { SseEvent } from "./sse";
 export { getTokens, hasSession, onTokensChange, setTokens, type Tokens } from "./tokens";

@@ -20,7 +20,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
+import { DetailSkeleton, EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
 import { Button, IconButton, LinkButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
@@ -32,6 +32,7 @@ import {
   appointmentQuestionSchema,
   appointmentShareSchema,
   guideService,
+  useAppointmentList,
 } from "@/features/guide";
 import { useCopy } from "@/hooks/useCopy";
 import { useStore } from "@/lib/mock-server";
@@ -42,7 +43,15 @@ const AI_LABEL = "AI, not a doctor. Check with your doctor before acting on this
 export default function AppointmentListPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const query = useAppointmentList(id);
+  const demo = useStore((s) => s.demo);
   const list = useStore((s) => s.appointmentLists.find((l) => l.id === id));
+  /** Edits show at once; a refusal takes them back and says why. */
+  const save = async (next: AppointmentQuestion[]) => {
+    if (!list) return;
+    const r = await guideService.updateList(list.id, next);
+    if (!r.ok) toast(r.error);
+  };
   const partner = useStore((s) => s.partner);
   const [, copy] = useCopy();
   const [editing, setEditing] = useState<string | null>(null);
@@ -66,10 +75,7 @@ export default function AppointmentListPage() {
   const editingQ = list?.questions.find((q) => q.id === editing);
   const commitEdit = () => {
     if (!list || !editingQ || !draft.trim()) return false;
-    guideService.updateList(
-      list.id,
-      list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)),
-    );
+    void save(list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)));
     setEditing(null);
     return true;
   };
@@ -78,6 +84,8 @@ export default function AppointmentListPage() {
     onSave: editingQ ? commitEdit : undefined,
   });
 
+  const loading = !demo && query.isPending && (!list || !list.questions.length);
+  if (loading) return <DetailSkeleton />;
   if (!list) {
     return (
       <EmptyState
@@ -89,7 +97,6 @@ export default function AppointmentListPage() {
   }
 
   const qs = list.questions;
-  const save = (next: AppointmentQuestion[]) => guideService.updateList(list.id, next);
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= qs.length) return;
@@ -295,8 +302,9 @@ export default function AppointmentListPage() {
       <div className="mt-4 flex justify-end print:hidden">
         <Button
           variant="ghost"
-          onClick={() => {
-            guideService.deleteList(list.id);
+          onClick={async () => {
+            const r = await guideService.deleteList(list.id);
+            if (!r.ok) return toast(r.error);
             router.push("/guide/appointments");
             toast("List deleted");
           }}

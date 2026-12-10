@@ -26,7 +26,12 @@ export const fail = (error: string, code?: "unconfirmed" | "join" | "credits"): 
 /** A thrown request error as a failed Result. */
 export function failure(error: unknown): Extract<Result, { ok: false }> {
   if (error instanceof ApiRequestError) {
-    const code = error.code === "EMAIL_NOT_CONFIRMED" ? "unconfirmed" : undefined;
+    const code =
+      error.code === "EMAIL_NOT_CONFIRMED"
+        ? "unconfirmed"
+        : error.code === "OUT_OF_CREDITS"
+          ? "credits"
+          : undefined;
     const errs = error.fieldErrors();
     return { ok: false, error: errorMessage(error), code, errs };
   }

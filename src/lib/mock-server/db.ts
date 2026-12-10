@@ -435,8 +435,8 @@ export const ARTICLE_SLUGS = ARTICLES.map((a) => a.slug);
 /* v4: the backend fills the signed-in member's slices; saved prototype personas start over. */
 const KEY = "fertility-grove-state-v4";
 
-/** Signed out, before the API session (if any) loads. The features the backend doesn't serve yet
-    (Grove Guide, credits, family space…) keep their sample data. TODO(api). */
+/** Signed out, before the API session (if any) loads. The features the web app doesn't call yet
+    (family space, the support inbox) keep their sample data. TODO(api). */
 export function signedOut(): State {
   const sample = persona("member");
   return {
@@ -457,6 +457,8 @@ export function signedOut(): State {
     stories: [],
     mentorRequests: [],
     notifications: [],
+    guideChats: [],
+    appointmentLists: [],
     conversations: sample.conversations.filter((c) => c.kind === "support"),
     matchedPosts: undefined,
     matchedGroups: undefined,

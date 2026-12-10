@@ -115,3 +115,24 @@ test("the demo checkout is the prototype's stand-in and buys offline", async ({ 
   await expect(page.getByRole("heading", { name: "25 credits added" })).toBeVisible();
   expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
 });
+
+test("in the demo, the Grove Guide answers and makes lists offline", async ({ page }) => {
+  await mockApi(page);
+  const calls = memberCalls(page);
+  await page.goto("/demo", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Annie, six weeks in/ }).click();
+  await page.waitForURL("**/feed");
+
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByLabel("Your question").fill("What should I ask about an endometrioma?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(/credit used · \d+ left/).first()).toBeVisible();
+
+  await page.goto("/guide/appointments", { waitUntil: "networkidle" });
+  await page.getByLabel("Appointment type").selectOption("Test results");
+  await page.getByRole("button", { name: "Make my list" }).click();
+  await page.waitForURL(/\/guide\/appointments\/al-/);
+  await expect(page.getByRole("heading", { name: "Test results" })).toBeVisible();
+  expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
+});

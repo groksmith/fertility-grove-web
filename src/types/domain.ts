@@ -318,6 +318,12 @@ export interface GuideTurn {
   cost: number;
   rating?: "helpful" | "not-helpful";
   ratingReason?: string;
+  /** The answer is still arriving (streamed): no cost, rating or label yet. */
+  streaming?: boolean;
+  /** The AI label the API sends with the answer. */
+  label?: string;
+  /** The linked groups' names, for groups not cached yet. */
+  groupNames?: Record<string, string>;
 }
 
 export interface GuideChat {
@@ -325,6 +331,8 @@ export interface GuideChat {
   title: string;
   turns: GuideTurn[];
   daysAgo: number;
+  /** Listed by the API; its turns load when it opens. */
+  remote?: boolean;
 }
 
 export interface AppointmentQuestion {
@@ -341,6 +349,8 @@ export interface AppointmentList {
   questions: AppointmentQuestion[];
   sharedWithPartner?: "view" | "edit";
   daysAgo: number;
+  /** From the API's list summaries, which carry no questions until the list opens. */
+  questionCount?: number;
 }
 
 export interface CreditPack {

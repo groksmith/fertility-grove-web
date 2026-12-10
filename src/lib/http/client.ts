@@ -4,6 +4,7 @@
 
 import { env } from "@/config/env";
 import { ApiRequestError, NetworkError, parseProblem } from "./errors";
+import { createSseParser, type SseEvent } from "./sse";
 import { getTokens, setTokens } from "./tokens";
 
 export const API_BASE = `${env.apiUrl}/api/v1`;
@@ -25,6 +26,8 @@ export interface RequestOptions {
   anonymous?: boolean;
   /** Don't route 403 gates (the screens that handle them themselves). */
   noGateRedirect?: boolean;
+  /** What to ask for; JSON unless a call reads a stream. */
+  accept?: string;
 }
 
 export interface Sent<T> {
@@ -125,7 +128,7 @@ async function perform(
   options: RequestOptions,
   retry: boolean,
 ): Promise<Response> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: options.accept ?? "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = options.anonymous ? undefined : getTokens()?.accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -212,6 +215,50 @@ async function download(
   };
 }
 
+/** A POST answered as server-sent events (the Grove Guide's streamed answer). A refusal before any
+    text is still ProblemDetails, thrown as ApiRequestError; otherwise each event is handed to
+    `onEvent` as it arrives, and the promise settles when the stream ends (or is aborted). */
+async function stream(
+  path: string,
+  body: unknown,
+  onEvent: (e: SseEvent) => void,
+  options: RequestOptions = {},
+): Promise<{ crisis: boolean }> {
+  const response = await perform(
+    "POST",
+    path,
+    body,
+    { ...options, accept: "text/event-stream" },
+    true,
+  );
+  const crisis = crisisOf(response);
+  if (!response.ok) {
+    await routeGate(response, options);
+    throw new ApiRequestError(await parseProblem(response), crisis);
+  }
+  const parser = createSseParser(onEvent);
+  const reader = response.body?.getReader();
+  if (!reader) {
+    parser.push(await response.text());
+    parser.end();
+    return { crisis };
+  }
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parser.push(decoder.decode(value, { stream: true }));
+    }
+    parser.push(decoder.decode());
+    parser.end();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new NetworkError({ cause: error });
+  }
+  return { crisis };
+}
+
 export const httpClient = {
   get: <T>(path: string, options?: RequestOptions) =>
     send<T>("GET", path, undefined, options).then((r) => r.data),
@@ -224,4 +271,5 @@ export const httpClient = {
   /** Same calls, also returning whether the crisis card was asked for. */
   send,
   download,
+  stream,
 };

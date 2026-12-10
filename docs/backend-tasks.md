@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B23** / **O2**.
+The next new ask is **B24** / **O2**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -139,7 +139,6 @@ arrives as a request, and the composer says so before sending ("Write your messa
 These screens exist and keep working on browser-only data until their endpoints exist (the handoff
 lists them as not built). Listed so nothing is lost; each needs its own contract when it starts.
 
-- **Grove Guide (M8):** chats, answers with citations, ratings, appointment question lists.
 - **Family space (M10):** shared items, family notes with versions, activity.
 - **Support inbox:** the conversation with the Fertility Grove team.
 
@@ -353,3 +352,25 @@ Paid, Failed or Pending.
 
 **FE follow-up when shipped:** adjust `purchaseStatus` in `src/features/credits/hooks.ts` and the
 return handling in `src/app/(dashboard)/credits/checkout/page.tsx` if the contract differs.
+
+## B23 — Grove Guide: three open edges
+
+The web app now uses the Grove Guide endpoints: streamed answers, chats, ratings, starter
+questions and appointment lists. Three points in the contract don't fit the screens yet:
+- **Starter questions during onboarding:** `GET /guide/starter-questions` is for "an empty chat and
+  onboarding screen 8", but every Guide endpoint needs finished onboarding (403
+  `ONBOARDING_INCOMPLETE`). Screen 8 comes before that. Can the starter questions be read during
+  onboarding, or should screen 8 show something else?
+- **Saving a suggested list:** the approved screens have no separate Save step: "Make my list" opens
+  the finished list, and it appears in "My appointment questions" at once. The web app therefore
+  saves the suggestion with `PUT` straight after `POST`. Confirm that's fine, or say if unsaved
+  suggestions should be listed too.
+- **"Ask the Guide" on an article** is still listed as not built (waits on D2/D3/D6).
+
+**Today:** starter questions on onboarding screen 8 are the prototype's own; on the Guide they come
+from the API (the prototype's while it sends none). New lists are saved as soon as they're made.
+
+**FE follow-up when shipped:** read starters from the API on screen 8
+(`src/app/onboarding/[step]/page.tsx`); drop the auto-save in `guideService.createList` if lists get
+a Save step.
+

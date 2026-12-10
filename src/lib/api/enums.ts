@@ -1,7 +1,9 @@
 /* The API's enum values ↔ the words the screens use (the PRD's own). One place, both directions. */
 
+import type { APPOINTMENT_TYPES } from "@/config/options";
 import type {
   ContentStatus,
+  GuideReplyKind,
   MessagePolicy,
   PostType,
   Source,
@@ -121,3 +123,33 @@ export function daysUntil(iso: string | null | undefined, now = Date.now()): num
   if (Number.isNaN(t)) return 0;
   return Math.max(0, Math.ceil((t - now) / 86_400_000));
 }
+
+/* Grove Guide (api-handoff "Grove Guide"). */
+
+const APPOINTMENT: Record<string, (typeof APPOINTMENT_TYPES)[number]> = {
+  FirstConsultation: "First consultation",
+  FollowUp: "Follow-up",
+  TestResults: "Test results",
+  MonitoringScan: "Monitoring scan",
+  EggRetrieval: "Egg retrieval",
+  EmbryoTransfer: "Embryo transfer",
+  SecondOpinion: "Second opinion",
+  Other: "Other",
+};
+const APPOINTMENT_CODE: Record<string, string> = invert(APPOINTMENT);
+export const appointmentType = (v: string | null | undefined): string =>
+  APPOINTMENT[v ?? ""] ?? v ?? "Other";
+export const apiAppointmentType = (label: string): string => APPOINTMENT_CODE[label] ?? "Other";
+
+const OUTCOME: Record<string, GuideReplyKind> = {
+  Answered: "answer",
+  NotCovered: "no-coverage",
+  Diagnosis: "diagnosis",
+  Medication: "dosing",
+  Emergency: "emergency",
+  EmotionalSupport: "emotional",
+  OffTopic: "off-topic",
+  Crisis: "crisis",
+};
+export const guideReplyKind = (outcome: string | null | undefined): GuideReplyKind =>
+  OUTCOME[outcome ?? ""] ?? "answer";
