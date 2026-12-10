@@ -160,6 +160,34 @@ const GUIDELINES = {
   mustAccept: false,
 };
 
+// AI credits (PRD §18): deliberately not the prototype's sample values (config CREDITS).
+const CREDITS_ME = {
+  freeCredits: 9,
+  purchasedCredits: 40,
+  balance: 49,
+  nextRefillOn: "2027-01-08",
+  freeCreditsPerMonth: 30,
+  questionCost: 1,
+  appointmentListCost: 2,
+  isLow: false,
+  packs: [
+    { id: "88888888-8888-4888-8888-000000000001", name: "Seedling", credits: 10, price: 2.99 },
+    { id: "88888888-8888-4888-8888-000000000002", name: "Meadow", credits: 40, price: 7.99 },
+    { id: "88888888-8888-4888-8888-000000000003", name: "Forest", credits: 100, price: 15.99 },
+  ],
+};
+
+const PURCHASE = {
+  id: "99999999-9999-4999-8999-999999999999",
+  packName: "Meadow",
+  credits: 40,
+  amount: 7.99,
+  tax: 0.52,
+  receiptNumber: "FG-1001",
+  status: "Paid",
+  paidAt: NOW,
+};
+
 const MEMBER_PROFILE = {
   handle: "maya_m",
   displayName: "@maya_m",
@@ -212,6 +240,8 @@ const GETS: [RegExp, unknown][] = [
   ],
   [/^\/moderation-actions\/[^/]+$/, MODERATOR_ACTION],
   [/^\/community-guidelines$/, GUIDELINES],
+  [/^\/credits$/, CREDITS_ME],
+  [/^\/credits\/purchases$/, [PURCHASE]],
   [
     /^\/auth\/sign-up-status$/,
     { isPaused: false, isInviteOnly: true, isInviteValid: false, canSignUp: false },
@@ -418,6 +448,8 @@ export const fixtures = {
   MODERATOR_ACTION,
   GUIDELINES,
   MEMBER_PROFILE,
+  CREDITS_ME,
+  PURCHASE,
 };
 
 /** Answer every API request from the fixtures. Unknown reads get 404; writes succeed with 204. */

@@ -101,3 +101,17 @@ test("in the demo, reports, appeals and the suspension screen stay offline", asy
 
   expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
 });
+
+test("the demo checkout is the prototype's stand-in and buys offline", async ({ page }) => {
+  await mockApi(page);
+  const calls = memberCalls(page);
+  await page.goto("/demo", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Annie, six weeks in/ }).click();
+  await page.waitForURL("**/feed");
+  await page.goto("/credits/checkout?pack=sprout", { waitUntil: "networkidle" });
+  await expect(page.getByText("Demo checkout. No card is charged.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Simulate a failed payment" })).toBeVisible();
+  await page.getByRole("button", { name: /^Pay / }).click();
+  await expect(page.getByRole("heading", { name: "25 credits added" })).toBeVisible();
+  expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
+});

@@ -12,6 +12,7 @@ import type {
   Comment,
   CommunityId,
   Conversation,
+  CreditPack,
   FamilyActivity,
   FamilyItem,
   FamilyNote,
@@ -171,7 +172,19 @@ export interface State {
   guideChats: GuideChat[];
   useProfileAnswers: boolean;
   appointmentLists: AppointmentList[];
-  credits: { free: number; purchased: number; packsToday: number; purchases: Purchase[] };
+  credits: {
+    free: number;
+    purchased: number;
+    packsToday: number;
+    purchases: Purchase[];
+    /* From GET /credits (admins set these); the demo uses the CREDITS sample values instead. */
+    nextRefillOn?: string;
+    freePerMonth?: number;
+    questionCost?: number;
+    appointmentListCost?: number;
+    isLow?: boolean;
+    packs?: CreditPack[];
+  };
   partner: {
     linked: boolean;
     firstName: string;

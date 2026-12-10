@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B22** / **O2**.
+The next new ask is **B23** / **O2**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -140,7 +140,6 @@ These screens exist and keep working on browser-only data until their endpoints 
 lists them as not built). Listed so nothing is lost; each needs its own contract when it starts.
 
 - **Grove Guide (M8):** chats, answers with citations, ratings, appointment question lists.
-- **Credits (M10):** balance, monthly refill, packs, checkout and purchase history.
 - **Family space (M10):** shared items, family notes with versions, activity.
 - **Support inbox:** the conversation with the Fertility Grove team.
 
@@ -327,3 +326,30 @@ posts and replies appeal through `removalActionId`, the suspension screen reads
 
 **FE follow-up when shipped:** adjust `reportReasonCode` in `src/lib/api/moderation.ts` if the
 codes differ, and use any new error wording.
+
+## B22 — Write up credit checkout
+
+`GET /credits` is documented in `api-handoff.md` (Grove Guide). Checkout is not:
+`POST /credits/checkout`, `POST /credits/purchases/{purchaseId}/confirm` and
+`GET /credits/purchases` exist only as shapes in the swagger, and `api-handoff.md` still lists credits
+as not built.
+
+**Ask:** add a "Credits" section to `api-handoff.md` that covers:
+- **Return URLs:** where Stripe sends the member after paying and after cancelling. The web app
+  expects `{frontend}/credits/checkout?purchase={purchaseId}`. It also accepts Stripe's own
+  `?session_id={CHECKOUT_SESSION_ID}`, and then uses the purchase it started in that tab.
+- **Purchase status:** the values of `status` on confirm and in the history. The web app reads
+  `Paid` as paid, `Failed` / `Expired` / `Cancelled` as failed, and anything else as pending.
+- **Confirm vs webhook:** whether `confirm` is needed once the Stripe webhook has run, and what it
+  answers while the payment is still processing. The web app asks up to five times, two seconds
+  apart.
+- **Errors and wording:** the 429 (five packs a day, PRD §18: "You've reached today's limit of 5
+  credit packs. Try again tomorrow.") and 503 `detail`, and what an unconfirmed email gets.
+- **History:** whether `GET /credits/purchases` lists failed or abandoned checkouts, and in what order.
+
+**Today:** the web app works from the swagger. Pay opens the returned `checkoutUrl`. The return page
+confirms the purchase and shows "N credits added" or the payment-failed message. The history shows
+Paid, Failed or Pending.
+
+**FE follow-up when shipped:** adjust `purchaseStatus` in `src/features/credits/hooks.ts` and the
+return handling in `src/app/(dashboard)/credits/checkout/page.tsx` if the contract differs.

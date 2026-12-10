@@ -18,10 +18,11 @@ covers the member app only; the moderator and admin panel (PRD §19–20) is out
 
 **The backend** (`fertility-grove-backend`, `api.fertilitygrove.click`, contract in `docs/api/`) serves
 auth, onboarding, profile and settings, groups, posts, stories, follows, matching, mentoring,
-messages, notifications, partners, Learn, guest browsing and the member side of moderation
-(reports, appeals, suspension; DTOs in `src/lib/api/moderation.ts`). Each domain is a
+messages, notifications, partners, Learn, guest browsing, AI credits (balance, packs, Stripe
+checkout) and the member side of moderation (reports, appeals, suspension; DTOs in
+`src/lib/api/moderation.ts`). Each domain is a
 `src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What the web app
-doesn't call yet — Grove Guide, credits, family space, the support inbox — stays on the local store
+doesn't call yet — Grove Guide, family space, the support inbox — stays on the local store
 in `src/lib/mock-server/` (marked `TODO(api)`; tracked as `docs/backend-tasks.md` B9). That store
 is also the **client cache**: queries map API answers into its collections, so the approved screens
 and their selectors read the same shapes as before.

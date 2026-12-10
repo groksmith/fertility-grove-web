@@ -353,9 +353,11 @@ export interface CreditPack {
 export interface Purchase {
   id: string;
   packId: string;
+  /** The pack's name as the API sends it (packs are set by admins). */
+  packName?: string;
   credits: number;
   price: number;
-  status: "paid" | "failed";
+  status: "paid" | "failed" | "pending";
   daysAgo: number;
 }
 
