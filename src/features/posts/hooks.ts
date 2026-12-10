@@ -186,7 +186,13 @@ export function useRemovalAction(actionId: string | undefined) {
     apply: (s, d) => {
       const mark = <T extends Post | Comment>(x: T): T =>
         x.removalActionId === d.actionId
-          ? { ...x, appealed: !!d.appeal || x.appealed, canAppeal: d.canAppeal }
+          ? {
+              ...x,
+              appealed: !!d.appeal || x.appealed,
+              appealStatus: d.appeal?.status ?? undefined,
+              decisionNote: d.appeal?.decisionNote ?? undefined,
+              canAppeal: d.canAppeal,
+            }
           : x;
       return { ...s, posts: s.posts.map(mark), comments: s.comments.map(mark) };
     },

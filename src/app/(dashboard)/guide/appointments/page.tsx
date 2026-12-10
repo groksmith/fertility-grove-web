@@ -11,7 +11,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { CrisisCard, EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
+import { Crisis } from "@/components/common/Crisis";
+import { EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -166,7 +167,7 @@ export default function AppointmentsPage() {
                     {p}
                   </p>
                 ))}
-                <CrisisCard />
+                <Crisis />
                 <p className="text-[13px] text-blue-ink">No credits used.</p>
               </div>
             )}

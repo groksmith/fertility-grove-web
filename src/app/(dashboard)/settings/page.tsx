@@ -8,7 +8,6 @@
    apart at the bottom, labelled so nobody mistakes them for the product. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Ban,
@@ -33,16 +32,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { DataExport, DeleteAccount } from "@/components/common/AccountTools";
 import { Name } from "@/components/common/Person";
 import { Avatar, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input, PasswordInput } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import {
@@ -859,149 +857,25 @@ function Blocked({ s }: { s: State }) {
 }
 
 function Data({ s }: { s: State }) {
-  // GET /profile/me/data-exports/latest on opening; the file needs the password again.
-  const query = useQuery({
-    queryKey: ["profile", "data-export"],
-    queryFn: () => settingsService.exportStatus(),
-    // Only for a real session; the demo personas have no account to export.
-    enabled: s.session === "ready",
-  });
-  const [ask, setAsk] = useState(false);
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const status = s.session === "ready" && query.isPending ? null : s.dataExport;
   return (
     <Section
       id="data"
       title="Download my data"
       description="A JSON and HTML copy of everything you've shared. We email you when it's ready; the link works for 7 days after you sign in again."
     >
-      {status === null && <Skeleton className="h-11 w-44 rounded-full" />}
-      {status === "none" && (
-        <Button variant="secondary" onClick={() => settingsService.requestExport()}>
-          <Download size={16} /> Request my data
-        </Button>
-      )}
-      {status === "preparing" && (
-        <p className="text-[15px]" aria-live="polite">
-          <strong>Preparing your file.</strong>{" "}
-          <span className="text-ink-soft">We&apos;ll email you when it&apos;s ready.</span>
-        </p>
-      )}
-      {status === "ready" && (
-        <div aria-live="polite">
-          <p className="text-[15px]">
-            <strong>Your file is ready.</strong>{" "}
-            <span className="text-ink-soft">Available for 7 days.</span>
-          </p>
-          <Button className="mt-3" variant="secondary" onClick={() => setAsk(true)}>
-            <Download size={16} /> Download
-          </Button>
-        </div>
-      )}
-      <Dialog
-        open={ask}
-        onClose={() => {
-          setAsk(false);
-          setPassword("");
-          setError(undefined);
-        }}
-        title="Enter your password"
-        description="For your safety, we ask for your password before handing over your data."
-      >
-        <form
-          noValidate
-          className="space-y-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!password) return setError("Enter your current password.");
-            setBusy(true);
-            const r = await settingsService.downloadExport(password);
-            setBusy(false);
-            if (!r.ok) return setError(r.error);
-            setAsk(false);
-            setPassword("");
-            setError(undefined);
-          }}
-        >
-          <Field label="Current password" error={error}>
-            <PasswordInput
-              value={password}
-              autoComplete="current-password"
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            <Download size={16} /> Download
-          </Button>
-        </form>
-      </Dialog>
+      <DataExport s={s} />
     </Section>
   );
 }
 
-function DeleteAccount({ s }: { s: State }) {
-  // The pop-up warns about purchased credits (PRD §4): the real balance, from GET /credits.
-  useCredits();
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [posts, setPosts] = useState(true);
-  const [understand, setUnderstand] = useState(false);
-  const purchased = s.credits.purchased;
+function DeleteAccountSection({ s }: { s: State }) {
   return (
     <Section
       id="delete"
       title="Delete my account"
       description="You have 14 days to change your mind. After that, your data is removed and your handle is retired."
     >
-      <Button variant="danger" onClick={() => setOpen(true)}>
-        Delete my account
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Delete your account?">
-        <div className="space-y-4 text-[15px] leading-relaxed text-ink-soft">
-          <p>
-            Your profile, posts, comments and anything shared with your partner are hidden right
-            away. Sign in within 14 days to restore everything. After 14 days it&apos;s removed for
-            good.
-          </p>
-          {purchased > 0 && (
-            <div className="rounded-[14px] bg-danger-soft p-4">
-              <p className="font-semibold text-danger">
-                You have {purchased} purchased credits. They will be lost.
-              </p>
-              <div className="mt-3">
-                <Checkbox checked={understand} onChange={setUnderstand}>
-                  I understand
-                </Checkbox>
-              </div>
-            </div>
-          )}
-          <Checkbox checked={posts} onChange={setPosts}>
-            Also delete my posts and comments
-          </Checkbox>
-          <p className="text-[13px] text-muted">
-            {posts
-              ? "Replies from others stay under “This post was deleted”."
-              : "Your posts stay, shown as “Deleted member”."}
-          </p>
-        </div>
-        <div className="mt-6 flex gap-2">
-          <Button
-            variant="danger"
-            disabled={purchased > 0 && !understand}
-            onClick={async () => {
-              const r = await settingsService.deleteAccount(posts);
-              if (r.ok) router.push("/restore");
-            }}
-          >
-            Delete my account
-          </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-        </div>
-      </Dialog>
+      <DeleteAccount s={s} />
     </Section>
   );
 }
@@ -1401,7 +1275,7 @@ export default function SettingsPage() {
       case "data":
         return <Data s={s} />;
       case "delete":
-        return <DeleteAccount s={s} />;
+        return <DeleteAccountSection s={s} />;
       case "prototype":
         return s.demo ? <PrototypeTools s={s} /> : <Account s={s} />;
       default:

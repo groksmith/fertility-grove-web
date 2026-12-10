@@ -84,6 +84,19 @@ const nextConfig: NextConfig = {
         destination: "/settings#notifications",
         permanent: false,
       },
+      // Links the backend's emails and Stripe build (EmailTemplates.cs, StartCheckoutCommandHandler).
+      // /settings/data is a page, not a redirect: the #data section has to survive the hop.
+      { source: "/verify-email", destination: "/confirm-email", permanent: false },
+      { source: "/sign-up", destination: "/signup", permanent: false },
+      { source: "/guidelines", destination: "/help#guidelines", permanent: false },
+      // Stripe's return (?purchase=…&checkout=done|cancelled) before the receipt email's plain link.
+      {
+        source: "/settings/credits",
+        has: [{ type: "query", key: "checkout" }],
+        destination: "/credits/checkout",
+        permanent: false,
+      },
+      { source: "/settings/credits", destination: "/credits", permanent: false },
     ];
   },
 };

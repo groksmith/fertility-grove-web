@@ -12,8 +12,9 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { GroupCover } from "@/components/art/Brand";
 import { Spot } from "@/components/art/Scenes";
+import { Crisis } from "@/components/common/Crisis";
 import { useResult } from "@/components/common/Safety";
-import { CrisisCard, FormField, PageHeader } from "@/components/shared";
+import { FormField, PageHeader } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
@@ -96,7 +97,7 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
                 {p}
               </p>
             ))}
-            <CrisisCard />
+            <Crisis />
             <p className="text-[13px] text-blue-ink">No credits used. This chat stays private.</p>
           </div>
         ) : (

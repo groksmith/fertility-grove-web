@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { UnconfirmedDialog } from "@/components/common/UnconfirmedDialog";
-import { CrisisCard } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
@@ -21,6 +20,7 @@ import type { ReportKind } from "@/lib/api/moderation";
 import { onCrisisSignal } from "@/lib/http";
 import type { Result } from "@/lib/mock-server";
 import { crisisRecentlyHandled, markCrisisHandled } from "@/lib/notice";
+import { Crisis } from "./Crisis";
 
 export function ReportDialog({
   open,
@@ -62,7 +62,7 @@ export function ReportDialog({
           <p className="text-[15px] leading-relaxed text-ink-soft">{done}</p>
           {reason[0] === "Self-harm or crisis concern" && (
             <div className="mt-4">
-              <CrisisCard tone="inline" intro="If someone is in danger right now:" />
+              <Crisis tone="inline" intro="If someone is in danger right now:" />
             </div>
           )}
           <Button className="mt-5" onClick={close} data-autofocus>
@@ -198,7 +198,7 @@ export function useResult() {
             ? "We've held your post for a moment so our team can check in. You're not alone. If you're in danger now, call or text 988."
             : "It sounds like things are really hard right now. Your words were shared as usual, and our team will see them. If you need to talk to someone now:"}
         </p>
-        <CrisisCard />
+        <Crisis />
       </Dialog>
     </>
   );
@@ -224,7 +224,7 @@ export function CrisisWatch() {
         It sounds like things are really hard right now. Your words were shared as usual, and our
         team will see them. If you need to talk to someone now:
       </p>
-      <CrisisCard />
+      <Crisis />
     </Dialog>
   );
 }

@@ -32,3 +32,14 @@ export function useGuidelines() {
     staleTime: TEN_MINUTES,
   });
 }
+
+/** GET /crisis-resources, the lines shown under the 988 buttons. Empty when the API has none or
+    can't be reached: the card's 988 buttons and fixed line still stand on their own. */
+export function useCrisisResources() {
+  const query = useQuery({
+    queryKey: ["public", "crisis-resources"],
+    queryFn: () => helpApi.crisisResources().catch(() => null),
+    staleTime: TEN_MINUTES,
+  });
+  return (query.data?.resources ?? []).filter((line) => line.trim());
+}

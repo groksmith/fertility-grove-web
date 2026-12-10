@@ -221,6 +221,8 @@ async function suspensionOf(): Promise<Pick<State, "suspension" | "deletion">> {
           : new Date(d.suspendedUntil).toLocaleDateString("en-US", UNTIL),
       permanent: d.isPermanent || undefined,
       appealed: !!action?.appeal || undefined,
+      appealStatus: action?.appeal?.status ?? undefined,
+      decisionNote: action?.appeal?.decisionNote ?? undefined,
       canAppeal: action ? action.canAppeal : true,
       actionId: d.actionId ?? undefined,
     },

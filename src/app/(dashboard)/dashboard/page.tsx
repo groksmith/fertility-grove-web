@@ -69,13 +69,14 @@ import {
 import { socialService } from "@/features/social";
 import { minutesSince } from "@/lib/api/enums";
 import { memberFromRef } from "@/lib/api/members";
+import { appealOutcome } from "@/lib/api/moderation";
 import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural, timeAgo } from "@/lib/format";
 import { type Result, type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
 import { LEVELS, levelIndex, nextLevel, progress } from "@/lib/rules/sunlight";
-import { checks } from "@/lib/rules/validation";
-import type { MentorRequestStatus, Post } from "@/types/domain";
+import { checks, MSG } from "@/lib/rules/validation";
+import type { AppealStatus, MentorRequestStatus, Post } from "@/types/domain";
 
 const TABS = ["overview", "posts", "replies", "groups", "saved"] as const;
 type Tab = (typeof TABS)[number];
@@ -801,6 +802,8 @@ function Removed({
   what,
   actionId,
   appealed,
+  appealStatus,
+  decisionNote,
   canAppeal = true,
   onAppeal,
   onDelete,
@@ -808,6 +811,8 @@ function Removed({
   what: "post" | "reply";
   actionId?: string;
   appealed?: boolean;
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   canAppeal?: boolean;
   onAppeal: (reason: string) => Result | Promise<Result>;
   onDelete: () => void;
@@ -826,10 +831,23 @@ function Removed({
     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <p className="min-w-0 flex-1 basis-[220px] text-[13px] font-semibold text-coral-ink">
         Removed by a moderator · Only you can see this
-        {appealed && (
-          <span className="block font-normal text-muted">
-            Appeal sent. We&apos;ll tell you the decision here and by email.
+        {appealed ? (
+          <span role="status" className="block font-normal text-muted">
+            {appealStatus
+              ? appealOutcome(appealStatus)
+              : "Appeal sent. We'll tell you the decision here and by email."}
+            {decisionNote && <> A note from our team: {decisionNote}</>}
           </span>
+        ) : (
+          !canAppeal && <span className="block font-normal text-muted">{MSG.appealClosed}</span>
+        )}
+        {actionId && (
+          <Link
+            href={`/moderation-actions/${actionId}`}
+            className="mt-1 inline-flex items-center max-md:min-h-11 font-semibold text-ink-soft underline underline-offset-2 hover:text-ink"
+          >
+            See details
+          </Link>
         )}
       </p>
       <div className="flex gap-2">
@@ -907,6 +925,8 @@ function RemovedPost({ post }: { post: Post }) {
         what="post"
         actionId={post.removalActionId}
         appealed={post.appealed}
+        appealStatus={post.appealStatus}
+        decisionNote={post.decisionNote}
         canAppeal={post.canAppeal}
         onAppeal={(why) => postService.appeal(post.id, why)}
         onDelete={() => {
@@ -1016,6 +1036,8 @@ function RepliesTab() {
                     what="reply"
                     actionId={c.removalActionId}
                     appealed={c.appealed}
+                    appealStatus={c.appealStatus}
+                    decisionNote={c.decisionNote}
                     canAppeal={c.canAppeal}
                     onAppeal={(why) => postService.appealComment(c.id, why)}
                     onDelete={() => {

@@ -143,11 +143,17 @@ export interface Comment {
   status: ContentStatus;
   /** The author appealed a moderator's removal (PRD §19). */
   appealed?: boolean;
+  /** The appeal's outcome once decided, and the moderator's note. */
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   /** The moderator's decision behind a removal: what an appeal is filed against. */
   removalActionId?: string;
   /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
   canAppeal?: boolean;
 }
+
+/** An appeal against a moderator's decision (PRD §19): waiting, or decided either way. */
+export type AppealStatus = "Open" | "DecisionStands" | "Reversed";
 
 export interface Post {
   /** Prototype sample shown while the API has none (lib/api/samples.ts); read-only. */
@@ -169,6 +175,9 @@ export interface Post {
   /** Crisis words waiting in the Priority queue: never shown to guests. */
   crisisPending?: boolean;
   appealed?: boolean;
+  /** The appeal's outcome once decided, and the moderator's note. */
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   /** The moderator's decision behind a removal: what an appeal is filed against. */
   removalActionId?: string;
   /** False once the 14 days to appeal have passed (or the decision can't be appealed). */

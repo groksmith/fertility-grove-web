@@ -9,7 +9,8 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AppShell } from "@/components/common/AppShell";
 import { ReadingFrame } from "@/components/common/AuthFrame";
-import { CrisisCard, FormField, PageHeader } from "@/components/shared";
+import { Crisis } from "@/components/common/Crisis";
+import { FormField, PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -81,7 +82,7 @@ function HelpBody({ email: known = "" }: { email?: string }) {
 
   return (
     <>
-      <CrisisCard intro="If you're thinking about ending your life or are in danger, please reach out now." />
+      <Crisis intro="If you're thinking about ending your life or are in danger, please reach out now." />
 
       <section aria-labelledby="faq-h" className="mt-14">
         <h2 id="faq-h" className="text-[24px] font-semibold text-ink">

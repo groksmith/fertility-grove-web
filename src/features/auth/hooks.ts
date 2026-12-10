@@ -57,3 +57,17 @@ export function useSignUpStatus() {
     hasInvite: status ? status.canSignUp || (!status.isPaused && status.isInviteValid) : false,
   };
 }
+
+/** GET /moderation-actions/{actionId}: one of the member's own moderation decisions, for the page
+    the decision emails and notifications open (PRD §15a, §19). Reachable while suspended. The
+    offline demo has no decisions. */
+export function useModeratorAction(actionId: string) {
+  const demo = useStore((s) => s.demo === true);
+  const signedIn = useStore((s) => s.signedIn);
+  return useQuery({
+    queryKey: ["moderation-action", actionId],
+    queryFn: () => authApi.moderationAction(actionId),
+    enabled: !!actionId && signedIn && !demo,
+    retry: false,
+  });
+}

@@ -2,6 +2,7 @@
    Terms re-acceptance and sign-out. Each resolves to the `Result` the screens already handle; the
    session itself is loaded into the store by `session.ts`. */
 
+import { refresh } from "@/lib/api/query-client";
 import { attempt, failure, ok, type Result } from "@/lib/api/result";
 import { GOOGLE_UNAVAILABLE, googleIdToken } from "@/lib/google";
 import { ApiRequestError, hasSession, SERVER_FAULT_MESSAGE } from "@/lib/http";
@@ -256,13 +257,25 @@ export const authService = {
     return r;
   },
 
+  /** POST /moderation-actions/{actionId}/appeal: one appeal per decision, within 14 days (PRD
+      §19). The decision page and the suspension screen both appeal through here. */
+  async appeal(actionId: string, reason: string): Promise<Result> {
+    const r = await attempt(() => authApi.appeal(actionId, reason.trim()));
+    if (r.ok) {
+      set((s) =>
+        s.suspension?.actionId === actionId
+          ? { ...s, suspension: { ...s.suspension, appealed: true, appealStatus: "Open" } }
+          : s,
+      );
+      await refresh(["moderation-action", actionId]);
+    }
+    return r;
+  },
+
   /** POST /moderation-actions/{actionId}/appeal for the member's suspension. */
   async appealSuspension(reason: string): Promise<Result> {
     const actionId = get().suspension?.actionId;
     if (!actionId) return { ok: false, error: SERVER_FAULT_MESSAGE };
-    const r = await attempt(() => authApi.appeal(actionId, reason.trim()));
-    if (r.ok)
-      set((s) => ({ ...s, suspension: s.suspension && { ...s.suspension, appealed: true } }));
-    return r;
+    return authService.appeal(actionId, reason);
   },
 };

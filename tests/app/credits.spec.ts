@@ -77,6 +77,26 @@ test("back from Stripe, a failed payment says so and adds nothing", async ({ pag
   await expect(page.getByText("Your payment didn't go through", { exact: false })).toBeVisible();
 });
 
+test("Stripe's cancel link lands on checkout, confirms nothing and says so", async ({ page }) => {
+  await signIn(page);
+  let confirmed = false;
+  page.on("request", (r) => {
+    if (/\/credits\/purchases\/[^/]+\/confirm$/.test(r.url())) confirmed = true;
+  });
+  await page.goto(`/settings/credits?purchase=${PURCHASE.id}&checkout=cancelled`, {
+    waitUntil: "networkidle",
+  });
+  await expect(page).toHaveURL(/\/credits\/checkout\?/);
+  await expect(page.getByText("You cancelled the payment", { exact: false })).toBeVisible();
+  expect(confirmed).toBe(false);
+});
+
+test("the data-ready email link opens the Data section of Settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/data");
+  await expect(page).toHaveURL(/\/settings#data$/);
+});
+
 test("the daily pack limit shows the API's message", async ({ page }) => {
   await signIn(page);
   const limit = "You've reached today's limit of 5 credit packs. Try again tomorrow.";

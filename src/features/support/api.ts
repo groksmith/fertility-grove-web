@@ -16,4 +16,6 @@ const anon = { anonymous: true } as const;
 export const helpApi = {
   help: () => httpClient.get<HelpDto>("/help", anon),
   guidelines: () => httpClient.get<GuidelinesDto>("/community-guidelines", anon),
+  /** GET /crisis-resources: the admins' crisis list, in order, shown as plain text (PRD §19). */
+  crisisResources: () => httpClient.get<{ resources: string[] | null }>("/crisis-resources", anon),
 };

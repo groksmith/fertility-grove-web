@@ -68,6 +68,8 @@ export const MSG = {
   reportDetails: "Tell us a little about what's wrong.",
   reportLimit: "You've reached the limit of 20 reports an hour. Try again a little later.",
   reportThanks: "Thanks for letting us know. Our team reviews reports within 48 hours.",
+  appealClosed:
+    "Appeals can be sent within 14 days of a decision. This one can no longer be appealed.",
   reportCrisisThanks:
     "Thanks for letting us know. We review these first, within 24 hours. If someone is in danger right now, call or text 988.",
 

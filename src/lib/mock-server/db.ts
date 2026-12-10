@@ -7,6 +7,7 @@ import { CREDITS } from "@/config/options";
 import { levelFor } from "@/lib/rules/sunlight";
 import type {
   AccountStatus,
+  AppealStatus,
   AppointmentList,
   Article,
   Comment,
@@ -204,6 +205,9 @@ export interface State {
     until: string;
     permanent?: boolean;
     appealed?: boolean;
+    /** The appeal's outcome once a moderator decided it (PRD §19), and their note. */
+    appealStatus?: AppealStatus;
+    decisionNote?: string;
     /** False once the 14 days to appeal have passed. */
     canAppeal?: boolean;
     /** The moderator's decision the appeal is filed against. */
