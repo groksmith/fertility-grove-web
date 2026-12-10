@@ -72,7 +72,7 @@ export default function AppointmentListPage() {
   const canEdit = !sharedId || !!shared.data?.canEdit;
   /** Edits show at once; a refusal takes them back and says why. */
   const save = async (next: AppointmentQuestion[]) => {
-    if (!list) return;
+    if (!list) return false;
     if (sharedId) {
       setSharedQs(next);
       const r = await familyService.saveSharedList(sharedId, list, next);
@@ -80,10 +80,11 @@ export default function AppointmentListPage() {
         setSharedQs(null);
         toast(r.error);
       }
-      return;
+      return r.ok;
     }
     const r = await guideService.updateList(list.id, next);
     if (!r.ok) toast(r.error);
+    return r.ok;
   };
   const partner = useStore((s) => s.partner);
   const [, copy] = useCopy();
@@ -106,11 +107,14 @@ export default function AppointmentListPage() {
   });
   // A question being edited, or a new one typed but not added.
   const editingQ = list?.questions.find((q) => q.id === editing);
-  const commitEdit = () => {
+  /** The guard's Save: resolves once the list is saved, so "Save and leave" waits for it. */
+  const commitEdit = async () => {
     if (!list || !editingQ || !draft.trim()) return false;
-    void save(list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)));
-    setEditing(null);
-    return true;
+    const saved = await save(
+      list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)),
+    );
+    if (saved) setEditing(null);
+    return saved;
   };
   const guard = useUnsavedGuard({
     dirty: (!!editingQ && draft.trim() !== editingQ.text) || (adding && !!newQ.trim()),

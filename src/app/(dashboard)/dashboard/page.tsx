@@ -311,26 +311,26 @@ function EditProfile({ onDone }: { onDone: () => void }) {
     about !== me.aboutMe ||
     story !== me.myStory;
 
-  /** Validates and saves; false (with errors shown) if it can't yet. Synchronous, because the
-      unsaved-changes guard's "Save and leave" needs the answer at once. A new handle is saved by
-      the service even when another field still needs fixing, as it always has been. */
-  const commit = () => {
+  /** Validates and saves; resolves to false (with errors shown) if it can't, or the API refuses.
+      "Save and leave" waits for it. A new handle is saved even when another field still needs
+      fixing, as it always has been. */
+  const commit = async () => {
     const v = form.getValues();
     const errs: Partial<Record<keyof EditProfileInput, string>> = firstErrors(editProfileSchema, v);
-    if (v.handle !== me.handle && !errs.handle) {
-      // The API decides availability and the 30-day rule; a refusal is shown when it answers.
-      void settingsService.changeHandle(v.handle.trim()).then((r) => {
-        if (!r.ok) {
-          form.setError("handle", { message: r.error });
-          toast(r.error);
-        }
-      });
-    }
     form.clearErrors();
     for (const [name, message] of Object.entries(errs))
       form.setError(name as keyof EditProfileInput, { message });
+    if (v.handle !== me.handle && !errs.handle) {
+      // The API decides availability and the 30-day rule.
+      const h = await settingsService.changeHandle(v.handle.trim());
+      if (!h.ok) {
+        form.setError("handle", { message: h.error });
+        toast(h.error);
+        return false;
+      }
+    }
     if (Object.keys(errs).length) return false;
-    settingsService.update({
+    const r = await settingsService.update({
       firstName: v.firstName.trim(),
       lastName: v.lastName.trim(),
       showRealName: v.showRealName,
@@ -341,13 +341,17 @@ function EditProfile({ onDone }: { onDone: () => void }) {
       aboutMe: v.aboutMe.trim(),
       myStory: v.myStory.trim(),
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Profile saved");
     return true;
   };
   const guard = useUnsavedGuard({ dirty, onSave: commit });
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (commit()) onDone();
+    if (await commit()) onDone();
   };
   // Closing the editor with edits asks first, like leaving the page.
   const cancel = () => (dirty ? requestLeave(onDone) : onDone());

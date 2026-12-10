@@ -3,12 +3,12 @@
    session itself is loaded into the store by `session.ts`. */
 
 import { refresh } from "@/lib/api/query-client";
-import { attempt, failure, ok, type Result } from "@/lib/api/result";
+import { attempt, fail, failure, ok, type Result } from "@/lib/api/result";
 import { GOOGLE_UNAVAILABLE, googleIdToken } from "@/lib/google";
 import { ApiRequestError, hasSession, SERVER_FAULT_MESSAGE } from "@/lib/http";
 import { demoResult, get, isDemo, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
-import { normalizeEmail } from "@/lib/rules/validation";
+import { MSG, normalizeEmail } from "@/lib/rules/validation";
 import { authApi, type LoginResponse } from "./api";
 import { demo } from "./demo";
 import { endSession, loadSession, startSession } from "./session";
@@ -29,6 +29,21 @@ function signUpErrors(errs: Record<string, string> | undefined) {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(errs ?? {})) out[SIGN_UP_FIELDS[k] ?? k] = v;
   return out;
+}
+
+/** A Google sign-in with an email that has no account yet is a sign-up (PRD §4): the API asks for
+    the two toggles (422 on IsAdult / AcceptsTerms), or refuses while sign-ups are invite-only
+    (403 INVITE_REQUIRED) or paused (403 SIGN_UPS_PAUSED). Each gets its code so the sign-in
+    screen can send the person to the matching sign-up screen. */
+export function googleSignInFailure(error: unknown): Result {
+  const f = failure(error);
+  if (!(error instanceof ApiRequestError)) return f;
+  if (error.code === "INVITE_REQUIRED") return { ...f, code: "inviteOnly" };
+  if (error.code === "SIGN_UPS_PAUSED") return { ...f, code: "paused" };
+  const errs = error.fieldErrors();
+  if (error.status === 422 && ("isAdult" in errs || "acceptsTerms" in errs))
+    return { ...f, code: "googleSignup" };
+  return f;
 }
 
 async function signedIn(r: LoginResponse) {
@@ -103,7 +118,7 @@ export const authService = {
       return { ok: false, error: error instanceof Error ? error.message : GOOGLE_UNAVAILABLE };
     }
     const invite = get().pendingInvite;
-    return attempt(async () => {
+    try {
       const r = await authApi.google({
         idToken,
         keepSignedIn: keep,
@@ -113,7 +128,10 @@ export const authService = {
         partnerInviteToken: invite?.partnerToken ?? null,
       });
       await signedIn(r);
-    });
+      return ok();
+    } catch (error) {
+      return googleSignInFailure(error);
+    }
   },
 
   /** POST /auth/logout, allowed during onboarding. Local state goes whatever the answer. */
@@ -159,8 +177,9 @@ export const authService = {
       return Promise.resolve(ok());
     }
     const to = email || get().pendingEmail || get().me.email;
-    if (!to) return Promise.resolve(ok());
-    return attempt(() => authApi.resendVerification(to));
+    // Signed out on another browser nothing is known: the screen asks for the address first.
+    if (!to) return Promise.resolve(fail(MSG.email));
+    return attempt(() => authApi.resendVerification(normalizeEmail(to)));
   },
 
   /** POST /auth/forgot-password. The same message whether or not an account exists. */

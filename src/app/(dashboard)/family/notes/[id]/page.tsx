@@ -42,15 +42,15 @@ export default function FamilyNotePage() {
     shouldFocusError: false,
   });
   const [title, body] = useWatch({ control: form.control, name: ["title", "body"] });
-  const save = (values: FamilyNoteInput) => {
+  /** Resolves once the API took the note; a refusal keeps the editor open. */
+  const save = async (values: FamilyNoteInput) => {
     if (!note) return false;
-    void familyService
-      .editNote(note.id, values.title.trim(), values.body.trim())
-      .then((r) => toast(r.ok ? "Note saved" : r.error));
-    setEditing(false);
-    return true;
+    const r = await familyService.editNote(note.id, values.title.trim(), values.body.trim());
+    toast(r.ok ? "Note saved" : r.error);
+    if (r.ok) setEditing(false);
+    return r.ok;
   };
-  /** The guard's Save: the same rules, checked synchronously. */
+  /** The guard's Save: the same rules first, then the save itself. */
   const commit = () => {
     if (!note) return false;
     const r = familyNoteSchema.safeParse(form.getValues());

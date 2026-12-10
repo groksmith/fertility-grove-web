@@ -4,12 +4,23 @@
 import { ApiRequestError, errorMessage, type Sent } from "@/lib/http";
 import type { CrisisLevel } from "@/lib/rules/crisis";
 
+/** Failures a screen routes on rather than just showing: an unconfirmed email, a group to join,
+    no credits, and the Google sign-in that turns out to be a sign-up (PRD §4): a new Google
+    account needs the two toggles, or sign-ups are invite-only or paused. */
+export type ResultCode =
+  | "unconfirmed"
+  | "join"
+  | "credits"
+  | "googleSignup"
+  | "inviteOnly"
+  | "paused";
+
 export type Result =
   | { ok: true; id?: string; crisis?: CrisisLevel; note?: string }
   | {
       ok: false;
       error: string;
-      code?: "unconfirmed" | "join" | "credits";
+      code?: ResultCode;
       errs?: Record<string, string>;
     };
 
@@ -17,7 +28,7 @@ export const ok = (extra: Omit<Extract<Result, { ok: true }>, "ok"> = {}): Resul
   ok: true,
   ...extra,
 });
-export const fail = (error: string, code?: "unconfirmed" | "join" | "credits"): Result => ({
+export const fail = (error: string, code?: ResultCode): Result => ({
   ok: false,
   error,
   code,

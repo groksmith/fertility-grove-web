@@ -50,14 +50,19 @@ function EditPost({ post, group, onDone }: { post: Post; group: Group; onDone: (
     allowSharing: post.allowSharing,
     showToVisitors: post.showToVisitors,
   });
-  const commit = () => {
+  /** Resolves once the API took the edit; a refusal keeps the editor open with its message. */
+  const commit = async () => {
     if (!title.trim() || !body.trim()) return false;
-    postService.edit(post.id, {
+    const r = await postService.edit(post.id, {
       ...(title.trim() !== post.title || body.trim() !== post.body
         ? { title: title.trim(), body: body.trim() }
         : {}),
       ...share,
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     onDone();
     toast("Post updated");
     return true;

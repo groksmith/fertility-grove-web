@@ -13,14 +13,22 @@ import { Dialog } from "@/components/ui/dialog";
 import { clearNavigationGuard, type Pending, setNavigationGuard } from "@/lib/navigation-guard";
 
 /**
- * `dirty`: the form has unsaved edits. `onSave`: save them; return false if
- * the form can't save yet (it shows its own errors and the member stays).
- * Render the returned `ui` anywhere in the form, and navigate with `leaveTo`
- * after a successful submit.
+ * `dirty`: the form has unsaved edits. `onSave`: save them, resolving to true
+ * once the save went through, or false if it didn't (the form shows its own
+ * errors, the server's included, and the member stays). "Save and leave"
+ * waits for it. Render the returned `ui` anywhere in the form, and navigate
+ * with `leaveTo` after a successful submit.
  */
-export function useUnsavedGuard({ dirty, onSave }: { dirty: boolean; onSave?: () => boolean }) {
+export function useUnsavedGuard({
+  dirty,
+  onSave,
+}: {
+  dirty: boolean;
+  onSave?: () => boolean | Promise<boolean>;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [saving, setSaving] = useState(false);
   const live = useRef({ dirty, leaving: false });
   useEffect(() => {
     live.current.dirty = dirty;
@@ -143,27 +151,41 @@ export function useUnsavedGuard({ dirty, onSave }: { dirty: boolean; onSave?: ()
   const ui = (
     <Dialog
       open={!!pending}
-      onClose={() => setPending(null)}
+      onClose={() => !saving && setPending(null)}
       title="You have unsaved changes"
       description="If you leave now, what you've changed on this page won't be kept."
     >
       <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
         {onSave && (
           <Button
-            onClick={() => {
+            disabled={saving}
+            aria-busy={saving || undefined}
+            onClick={async () => {
               const p = pending;
               if (!p) return;
-              if (onSave()) leave(p);
+              setSaving(true);
+              // A successful save clears the form before we leave: mark it leaving now, so the
+              // "saved in place" step back doesn't run and pull the member back here.
+              live.current.leaving = true;
+              let saved = false;
+              try {
+                saved = await onSave();
+              } finally {
+                setSaving(false);
+                if (!saved) live.current.leaving = false;
+              }
+              // A refused save keeps the member here, with the form's errors in view.
+              if (saved) leave(p);
               else setPending(null);
             }}
           >
-            Save and leave
+            {saving ? "Saving…" : "Save and leave"}
           </Button>
         )}
-        <Button variant="secondary" onClick={() => pending && leave(pending)}>
+        <Button variant="secondary" disabled={saving} onClick={() => pending && leave(pending)}>
           Leave without saving
         </Button>
-        <Button variant="ghost" onClick={() => setPending(null)}>
+        <Button variant="ghost" disabled={saving} onClick={() => setPending(null)}>
           Keep editing
         </Button>
       </div>

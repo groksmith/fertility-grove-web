@@ -40,8 +40,11 @@ export default function LoginPage() {
         className="w-full"
         onClick={async () => {
           const r = await authService.signInWithGoogle(form.getValues("keep"));
-          if (!r.ok) form.setError("root", { message: r.error });
-          else router.push("/feed");
+          if (r.ok) return router.push("/feed");
+          // No account for this Google email: it's a sign-up, with the toggles or the beta gate.
+          if (r.code === "googleSignup") return router.push("/signup?google=1");
+          if (r.code === "inviteOnly" || r.code === "paused") return router.push("/signup");
+          form.setError("root", { message: r.error });
         }}
       >
         <GoogleMark /> Continue with Google

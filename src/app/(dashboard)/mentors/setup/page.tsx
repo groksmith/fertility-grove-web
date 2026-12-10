@@ -59,15 +59,19 @@ export default function MentorSetupPage() {
       agreed !== m.on ||
       helps.length !== m.helpsWith.length ||
       helps.some((h) => !m.helpsWith.includes(h)));
-  const save = (values: MentorSetupInput) => {
-    const r = mentorService.setup(values);
+  const save = async (values: MentorSetupInput) => {
+    const r = await mentorService.setup(values);
     if (r.ok)
       toast(
         m.on ? "Mentor profile saved." : "Mentoring is on. Your badge now shows on your profile.",
       );
+    // The API's field refusals (a bio with crisis words, say) go under their fields.
+    else
+      for (const [name, message] of Object.entries(r.errs))
+        if (name in values) form.setError(name as keyof MentorSetupInput, { message });
     return r.ok;
   };
-  /** The guard's Save: the same rules, checked synchronously. */
+  /** The guard's Save: the same rules first, then the save itself. */
   const commit = () => {
     const r = mentorSetupSchema.safeParse(form.getValues());
     form.clearErrors();
@@ -142,8 +146,8 @@ export default function MentorSetupPage() {
       <Panel className="max-w-3xl p-6 sm:p-8">
         <form
           className="space-y-7"
-          onSubmit={form.handleSubmit((values) => {
-            if (save(values)) guard.leaveTo("/mentors");
+          onSubmit={form.handleSubmit(async (values) => {
+            if (await save(values)) guard.leaveTo("/mentors");
           })}
         >
           <FormField

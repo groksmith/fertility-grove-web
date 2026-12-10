@@ -34,6 +34,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { DataExport, DeleteAccount } from "@/components/common/AccountTools";
 import { Name } from "@/components/common/Person";
+import { useSignOut } from "@/components/common/SignOut";
 import { Avatar, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
@@ -106,6 +107,8 @@ function Section({
 
 function Account({ s }: { s: State }) {
   const router = useRouter();
+  // The same confirm (and unsaved-changes check) as the shell's Sign out.
+  const signOut = useSignOut();
   // Errors show on submit and stay until the next one; nothing takes focus.
   const emailForm = useForm({
     resolver: zodResolver(changeEmailSchema),
@@ -124,35 +127,37 @@ function Account({ s }: { s: State }) {
     control: pwForm.control,
     name: ["current", "next", "confirm"],
   });
-  const emailSaved = (value: string, currentPassword: string) => {
-    // PUT /auth/account: the email changes once the link sent to it is opened.
-    void authService.changeEmail(value, currentPassword).then((r) => {
-      if (!r.ok) {
-        const field = r.errs?.currentPassword ? "currentPassword" : "email";
-        emailForm.setError(field, { message: r.errs?.[field] ?? r.error });
-        return;
-      }
-      toast(
-        `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
-      );
-      emailForm.reset({ email: "", currentPassword: "" });
-    });
+  /** PUT /auth/account: the email changes once the link sent to it is opened. Resolves to
+      whether the API took it, so "Save and leave" only leaves after it did. */
+  const emailSaved = async (value: string, currentPassword: string) => {
+    const r = await authService.changeEmail(value, currentPassword);
+    if (!r.ok) {
+      const field = r.errs?.currentPassword ? "currentPassword" : "email";
+      emailForm.setError(field, { message: r.errs?.[field] ?? r.error });
+      return false;
+    }
+    toast(
+      `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
+    );
+    emailForm.reset({ email: "", currentPassword: "" });
+    return true;
   };
+  // TODO(api): no change-password endpoint yet (Jira FG-54). Members see the form disabled with
+  // a note; the offline demo keeps the prototype's behaviour.
+  const pwReady = !!s.demo;
   const pwSaved = () => {
-    // TODO(api): no change-password endpoint yet (Jira FG-54); the form stays a prototype.
     pwForm.reset({ current: "", next: "", confirm: "" });
     toast("Password changed. You've been signed out on other devices.");
   };
-  /* "Save and leave" in the unsaved-changes dialog needs an answer at once, so these validate
-     synchronously against the same schemas. */
+  /* "Save and leave" in the unsaved-changes dialog checks the same schemas first, then waits for
+     the API. */
   const saveEmail = () => {
     const errs = firstErrors(changeEmailSchema, emailForm.getValues());
     emailForm.clearErrors();
     for (const [name, message] of Object.entries(errs))
       if (message) emailForm.setError(name as "email" | "currentPassword", { message });
-    if (Object.keys(errs).length) return false;
-    emailSaved(emailForm.getValues("email"), emailForm.getValues("currentPassword"));
-    return true;
+    if (Object.keys(errs).length) return Promise.resolve(false);
+    return emailSaved(emailForm.getValues("email"), emailForm.getValues("currentPassword"));
   };
   const savePw = () => {
     const errs = firstErrors(changePasswordSchema, pwForm.getValues());
@@ -167,7 +172,7 @@ function Account({ s }: { s: State }) {
   const pwDirty = !!(current || next || confirm);
   const guard = useUnsavedGuard({
     dirty: emailDirty || pwDirty,
-    onSave: () => (emailDirty ? saveEmail() : true) && (pwDirty ? savePw() : true),
+    onSave: async () => (emailDirty ? await saveEmail() : true) && (pwDirty ? savePw() : true),
   });
   return (
     <Section
@@ -178,7 +183,12 @@ function Account({ s }: { s: State }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[14px] text-muted">Email</p>
-          <p className="text-[15px] font-semibold">{s.me.email}</p>
+          <p className="text-[15px] font-semibold break-all">{s.me.email}</p>
+          {s.pendingEmail && s.pendingEmail !== s.me.email && (
+            <p className="mt-1 text-[14px] break-all text-ink-soft">
+              Waiting for you to confirm {s.pendingEmail}
+            </p>
+          )}
         </div>
         <LinkButton href="/dashboard?edit=1" variant="secondary" size="sm">
           Edit profile
@@ -216,34 +226,48 @@ function Account({ s }: { s: State }) {
         </Button>
       </form>
       <form className="space-y-4 border-t border-line pt-5" onSubmit={pwForm.handleSubmit(pwSaved)}>
-        <FormField
-          form={pwForm}
-          name="current"
-          kind="password"
-          label="Current password"
-          className="max-w-md"
-          autoComplete="current-password"
-        />
-        <FormField
-          form={pwForm}
-          name="next"
-          kind="password"
-          label="New password"
-          hint="8 to 64 characters."
-          className="max-w-md"
-          autoComplete="new-password"
-        />
-        <FormField
-          form={pwForm}
-          name="confirm"
-          kind="password"
-          label="Confirm new password"
-          className="max-w-md"
-          autoComplete="new-password"
-        />
-        <Button type="submit" variant="secondary">
-          Change password
-        </Button>
+        {!pwReady && (
+          <p className="max-w-md text-[14px] leading-relaxed text-ink-soft">
+            Changing your password here is coming soon. Until then, you can{" "}
+            <Link
+              href="/forgot-password"
+              className="font-semibold text-ink underline underline-offset-2"
+            >
+              reset it by email
+            </Link>
+            .
+          </p>
+        )}
+        <fieldset disabled={!pwReady} className="space-y-4 disabled:opacity-60">
+          <FormField
+            form={pwForm}
+            name="current"
+            kind="password"
+            label="Current password"
+            className="max-w-md"
+            autoComplete="current-password"
+          />
+          <FormField
+            form={pwForm}
+            name="next"
+            kind="password"
+            label="New password"
+            hint="8 to 64 characters."
+            className="max-w-md"
+            autoComplete="new-password"
+          />
+          <FormField
+            form={pwForm}
+            name="confirm"
+            kind="password"
+            label="Confirm new password"
+            className="max-w-md"
+            autoComplete="new-password"
+          />
+          <Button type="submit" variant="secondary">
+            Change password
+          </Button>
+        </fieldset>
       </form>
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
         <Button
@@ -257,17 +281,12 @@ function Account({ s }: { s: State }) {
         >
           Sign out of all devices
         </Button>
-        <Button
-          variant="ghost"
-          onClick={async () => {
-            await authService.signOut();
-            router.replace("/login");
-          }}
-        >
+        <Button variant="ghost" onClick={signOut.ask}>
           Sign out
         </Button>
       </div>
       {guard.ui}
+      {signOut.ui}
     </Section>
   );
 }
@@ -356,7 +375,8 @@ function Journey({ s }: { s: State }) {
       !same(paths, me.paths) ||
       (treating && nextDate !== me.nextDate) ||
       (dx.includes("Other") && other !== me.otherDiagnosis));
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     if (!stages.length) {
       toast(MSG.selectOne);
       return false;
@@ -366,7 +386,7 @@ function Journey({ s }: { s: State }) {
       return false;
     }
     setOtherError(undefined);
-    void settingsService.update({
+    const r = await settingsService.update({
       stages,
       treatments: treating ? treat : [],
       nextDate: treating ? nextDate : "",
@@ -374,6 +394,10 @@ function Journey({ s }: { s: State }) {
       otherDiagnosis: dx.includes("Other") ? other.trim() : "",
       paths,
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your matches will refresh.");
     return true;
   };
@@ -479,7 +503,8 @@ function AboutYou({ s }: { s: State }) {
     (self && genderSelf !== me.genderSelf) ||
     ageRange !== me.ageRange ||
     zip !== me.zip;
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     const next = {
       gender: gender ? undefined : MSG.gender,
       genderSelf: self && !genderSelf.trim() ? MSG.genderSelf : undefined,
@@ -487,12 +512,16 @@ function AboutYou({ s }: { s: State }) {
     };
     setErrs(next);
     if (next.gender || next.genderSelf || next.zip) return false;
-    void settingsService.update({
+    const r = await settingsService.update({
       gender,
       genderSelf: self ? genderSelf.trim() : "",
       ageRange,
       zip: zip.trim(),
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your matches will refresh.");
     return true;
   };
@@ -557,13 +586,18 @@ function Community({ s }: { s: State }) {
   } as const;
   const current = s.me.community ? names[s.me.community] : "";
   const [pick, setPick] = useState<string>(current);
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     const key = pick === names.partners ? "partners" : pick === names.womens ? "womens" : "";
     if (!key) {
       toast(MSG.community);
       return false;
     }
-    void settingsService.update({ community: key });
+    const r = await settingsService.update({ community: key });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast(`You're in the ${pick}.`);
     return true;
   };
@@ -602,13 +636,21 @@ function LookingFor({ s }: { s: State }) {
   const [error, setError] = useState<string>();
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const dirty = !same(looking, me.lookingFor) || style !== (me.connectStyle[0] ?? "");
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     if (!looking.length) {
       setError(MSG.lookingFor);
       return false;
     }
     setError(undefined);
-    void settingsService.update({ lookingFor: looking, connectStyle: style ? [style] : [] });
+    const r = await settingsService.update({
+      lookingFor: looking,
+      connectStyle: style ? [style] : [],
+    });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your suggestions will refresh.");
     return true;
   };
