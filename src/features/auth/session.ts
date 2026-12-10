@@ -200,6 +200,35 @@ function value<T>(r: PromiseSettledResult<T>): T | undefined {
   return r.status === "fulfilled" ? r.value : undefined;
 }
 
+const UNTIL: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", year: "numeric" };
+
+/** The suspension screen's reason, end date and appeal state, from GET /account/suspension, the
+    decision itself (was it appealed?) and the guideline's words (GET /community-guidelines). */
+async function suspensionOf(): Promise<Pick<State, "suspension" | "deletion">> {
+  const [sus, guides] = await Promise.allSettled([authApi.suspension(), authApi.guidelines()]);
+  const d = value(sus);
+  if (!d?.isSuspended) return { suspension: undefined, deletion: undefined };
+  const action = d.actionId
+    ? await authApi.moderationAction(d.actionId).catch(() => undefined)
+    : undefined;
+  const rule = value(guides)?.rules?.find((r) => r.code === d.guideline);
+  return {
+    suspension: {
+      reason: rule?.label ?? d.guideline ?? "",
+      until:
+        d.isPermanent || !d.suspendedUntil
+          ? ""
+          : new Date(d.suspendedUntil).toLocaleDateString("en-US", UNTIL),
+      permanent: d.isPermanent || undefined,
+      appealed: !!action?.appeal || undefined,
+      canAppeal: action ? action.canAppeal : true,
+      actionId: d.actionId ?? undefined,
+    },
+    // Deleting while suspended: the screen offers Restore my account (PRD §19).
+    deletion: d.isDeletionPending ? { daysLeft: 14, deletePosts: false } : undefined,
+  };
+}
+
 /* One load at a time per session: callers that ask while one runs (React's development double
    effect, a write's refresh) share it. */
 let inFlight: { token: string; run: Promise<void> } | null = null;
@@ -233,6 +262,19 @@ async function load(): Promise<void> {
     // only if tokens survived.
     if (!getTokens()) set(() => signedOut());
     else set((s) => ({ ...s, session: "ready", signedIn: true }));
+    return;
+  }
+
+  // A suspended member sees only the suspension screen (PRD §19); nothing else is asked.
+  if (user.isSuspended) {
+    const suspended = await suspensionOf();
+    set((s) => ({
+      ...s,
+      session: "ready",
+      signedIn: true,
+      me: { ...s.me, email: user.email ?? "" },
+      ...suspended,
+    }));
     return;
   }
 
@@ -296,6 +338,7 @@ async function load(): Promise<void> {
       signedIn: true,
       // Signing in within 14 days of deleting restored the account.
       deletion: undefined,
+      suspension: undefined,
       step,
       terms: { mustAccept, version: user.termsVersion ?? "" },
       pendingEmail: user.pendingEmail ?? undefined,

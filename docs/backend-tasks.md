@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B21** / **O2**.
+The next new ask is **B22** / **O2**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -139,8 +139,6 @@ arrives as a request, and the composer says so before sending ("Write your messa
 These screens exist and keep working on browser-only data until their endpoints exist (the handoff
 lists them as not built). Listed so nothing is lost; each needs its own contract when it starts.
 
-- **Moderation (M4):** report a post, comment, message or profile; appeal a removal; suspension
-  status and appeal (`/suspended`).
 - **Grove Guide (M8):** chats, answers with citations, ratings, appointment question lists.
 - **Credits (M10):** balance, monthly refill, packs, checkout and purchase history.
 - **Family space (M10):** shared items, family notes with versions, activity.
@@ -301,3 +299,31 @@ returns real items.
 
 **FE follow-up when shipped:** none; once launch content is live everywhere, delete the samples.
 
+## B21 — Write up the member side of moderation
+
+The swagger now has the member's moderation endpoints, and the web app uses them: reports
+(`POST /posts|comments|members|conversations/{id}/reports`), `GET /moderation-actions/{id}` and its
+appeal, `GET /account/suspension`, `POST /auth/account/restore`, and `GET /community-guidelines`.
+`api-handoff.md` has no section for them yet, and still lists moderation as not built.
+
+**Ask:** add a "Moderation (member side)" section to `api-handoff.md` that covers:
+- **Report reasons:** the accepted `reasonCode` values. The web app sends the community guideline
+  codes (`be_kind`, `no_hate`, `medical_information`, `privacy`, `be_yourself`, `no_selling`,
+  `no_sexual_content`, `pregnancy_news`, `on_topic`, `safe_messaging`) and `other` for "Other"
+  (PRD §19's eleven reasons). Confirm these, or publish the list (the admin app is waiting on the
+  same list as an option list).
+- **Errors and wording:** the 20-reports-an-hour limit, reporting the same thing twice, a second
+  appeal of one decision, an appeal after the 14 days.
+- **Restore:** whether `POST /auth/account/restore` needs the member's session (the swagger marks it
+  anonymous, with no body).
+- **Suspended member:** what sign-in, `/auth/me` and the gated endpoints answer for them, and
+  whether the data export works from the suspension screen (PRD §19).
+- **`ModeratorAction` / `AppealDecided` notifications:** what `moderatorActionId` points to, and
+  whether the row can say which content it is about.
+
+**Today:** the web app works from the swagger: reports send the codes above, the Dashboard's removed
+posts and replies appeal through `removalActionId`, the suspension screen reads
+`/account/suspension`, and restore is called with the session when there is one.
+
+**FE follow-up when shipped:** adjust `reportReasonCode` in `src/lib/api/moderation.ts` if the
+codes differ, and use any new error wording.

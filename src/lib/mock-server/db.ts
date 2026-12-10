@@ -185,7 +185,17 @@ export interface State {
   pendingLevelUp?: TreeLevel;
   dataExport: "none" | "preparing" | "ready";
   deletion?: { daysLeft: number; deletePosts: boolean };
-  suspension?: { reason: string; until: string; appealed?: boolean };
+  suspension?: {
+    reason: string;
+    /** The end date as shown; empty for a permanent suspension. */
+    until: string;
+    permanent?: boolean;
+    appealed?: boolean;
+    /** False once the 14 days to appeal have passed. */
+    canAppeal?: boolean;
+    /** The moderator's decision the appeal is filed against. */
+    actionId?: string;
+  };
 }
 
 export const EMPTY_ME: Me = {

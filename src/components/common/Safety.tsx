@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { REPORT_REASONS } from "@/config/options";
 import { reportSchema, socialService } from "@/features/social";
+import type { ReportKind } from "@/lib/api/moderation";
 import { onCrisisSignal } from "@/lib/http";
 import type { Result } from "@/lib/mock-server";
 import { crisisRecentlyHandled, markCrisisHandled } from "@/lib/notice";
@@ -31,7 +32,8 @@ export function ReportDialog({
   open: boolean;
   onClose: () => void;
   target: string;
-  what: string;
+  /** What is reported; also names the report endpoint (a story is a post). */
+  what: ReportKind;
   authorId?: string;
 }) {
   // The service checks the report and returns one message at a time; the dialog keeps it until
@@ -69,8 +71,9 @@ export function ReportDialog({
         </div>
       ) : (
         <form
-          onSubmit={form.handleSubmit((v) => {
-            const r = socialService.report(
+          onSubmit={form.handleSubmit(async (v) => {
+            const r = await socialService.report(
+              what,
               target,
               v.reason[0] ?? "",
               v.details,
@@ -143,7 +146,9 @@ export function ReportDialog({
             </p>
           )}
           <div className="flex gap-2">
-            <Button type="submit">Send report</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              Send report
+            </Button>
             <Button variant="ghost" onClick={close}>
               Cancel
             </Button>

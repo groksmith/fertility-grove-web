@@ -218,10 +218,14 @@ export const settingsService = {
     set((s) => ({ ...s, deletion: { daysLeft: days, deletePosts } }));
     return r;
   },
-  /** There is no restore call: signing in restores. This clears the notice and goes to sign-in. */
-  restoreAccount() {
+  /** POST /auth/account/restore while signed in (the suspension screen). Signed out, signing in
+      restores: this clears the notice and the screen goes on to sign-in. */
+  async restoreAccount(): Promise<Result> {
     if (isDemo()) return demoResult(demo.restoreAccount());
-    set((s) => ({ ...s, deletion: undefined }));
+    const r = await authService.restoreAccount();
+    if (r.ok) set((s) => ({ ...s, deletion: undefined }));
+    else notice(r.error);
+    return r;
   },
   acknowledgeLevelUp() {
     if (isDemo()) return demoResult(demo.acknowledgeLevelUp());
@@ -236,9 +240,9 @@ export const settingsService = {
     }));
     return attempt(() => httpClient.post("/profile/me/completion-card/dismiss"));
   },
-  /** Suspension appeals: TODO(api) — no moderation endpoints yet (M4). */
-  appeal() {
+  /** Appeal the suspension: POST /moderation-actions/{actionId}/appeal (PRD §19). */
+  async appeal(reason: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.appeal());
-    set((s) => ({ ...s, suspension: s.suspension && { ...s.suspension, appealed: true } }));
+    return authService.appealSuspension(reason);
   },
 };

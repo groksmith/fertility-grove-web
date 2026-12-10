@@ -136,6 +136,50 @@ const ARTICLE_CARD = {
   reason: "Matched on endometriosis",
 };
 
+const MODERATOR_ACTION = {
+  actionId: "66666666-6666-4666-8666-666666666666",
+  action: "Remove",
+  guideline: "be_kind",
+  note: null,
+  contentKind: "Post",
+  contentId: POST.id,
+  suspendedUntil: null,
+  createdAt: NOW,
+  appealDeadline: "2026-12-07T12:00:00Z",
+  canAppeal: true,
+  appeal: null,
+};
+
+const GUIDELINES = {
+  text: "Fertility Grove is a safe, kind place for people going through infertility.",
+  rules: [
+    { code: "be_kind", label: "Be kind. No harassment or bullying" },
+    { code: "no_hate", label: "No hate or discrimination" },
+  ],
+  version: "2026-11-01",
+  mustAccept: false,
+};
+
+const MEMBER_PROFILE = {
+  handle: "maya_m",
+  displayName: "@maya_m",
+  pronouns: "she/her",
+  avatarCode: null,
+  aboutMe: "Two years into this.",
+  myStory: null,
+  journeyStages: [],
+  diagnoses: [],
+  paths: [],
+  followerCount: 12,
+  followingCount: 8,
+  isFollowing: false,
+  treeLevel: "Tree",
+  isMe: false,
+  canMessage: true,
+  mentor: null,
+  showsPartnerBadge: false,
+};
+
 const empty = (key: string) => ({ [key]: [], totalCount: 0, page: 1, pageSize: 20 });
 
 /** Answers by "METHOD /path" (the path after /api/v1). Regex keys match path patterns. */
@@ -150,8 +194,24 @@ const GETS: [RegExp, unknown][] = [
       createdAt: "2026-10-08T09:00:00Z",
       mustAcceptTerms: false,
       termsVersion: "2026-11-01",
+      isSuspended: false,
     },
   ],
+  // Moderation (PRD §19): not suspended; any decision asked about is open to appeal.
+  [
+    /^\/account\/suspension$/,
+    {
+      isSuspended: false,
+      suspendedUntil: null,
+      isPermanent: false,
+      guideline: null,
+      note: null,
+      actionId: null,
+      isDeletionPending: false,
+    },
+  ],
+  [/^\/moderation-actions\/[^/]+$/, MODERATOR_ACTION],
+  [/^\/community-guidelines$/, GUIDELINES],
   [
     /^\/auth\/sign-up-status$/,
     { isPaused: false, isInviteOnly: true, isInviteValid: false, canSignUp: false },
@@ -350,7 +410,15 @@ const GETS: [RegExp, unknown][] = [
   ],
 ];
 
-export const fixtures = { GROUP, POST, PROFILE, ARTICLE_CARD };
+export const fixtures = {
+  GROUP,
+  POST,
+  PROFILE,
+  ARTICLE_CARD,
+  MODERATOR_ACTION,
+  GUIDELINES,
+  MEMBER_PROFILE,
+};
 
 /** Answer every API request from the fixtures. Unknown reads get 404; writes succeed with 204. */
 export async function mockApi(page: Page, overrides: Record<string, unknown> = {}) {

@@ -17,6 +17,8 @@ export interface NotificationDto {
   postTitle: string | null;
   commentId: string | null;
   conversationId: string | null;
+  /** The moderator's decision a ModeratorAction or AppealDecided row is about. */
+  moderatorActionId?: string | null;
   isRead: boolean;
   createdAt: string;
 }
@@ -34,6 +36,12 @@ export function toNotification(n: NotificationDto): Notification {
   const post = n.postId ? `/posts/${n.postId}${n.commentId ? `#c-${n.commentId}` : ""}` : "/feed";
   const conv = n.conversationId ? `/messages/${n.conversationId}` : "/messages";
   const profile = n.actorHandle ? `/u/${n.actorHandle}` : "/dashboard";
+  // The decision (`moderatorActionId`) is about a reply, a post, or the member themself.
+  const moderated = n.commentId
+    ? "/dashboard?tab=replies"
+    : n.postId
+      ? "/dashboard?tab=posts"
+      : "/dashboard";
   const rows: Record<string, [NotificationKind, string, string]> = {
     Reply: ["reply", `${actor} replied in ${title}`, post],
     NewFollower: ["follow", `${actor} started following you`, profile],
@@ -69,6 +77,10 @@ export function toNotification(n: NotificationDto): Notification {
       "/settings#partner",
     ],
     PartnerLeft: ["partner", "Your partner has left Fertility Grove", "/settings#partner"],
+    // PRD §15a's moderation email subjects. The row opens the Dashboard tab that lists the removed
+    // item with its Appeal; a suspended member is sent to the suspension screen by the layout.
+    ModeratorAction: ["safety", "About your activity on Fertility Grove", moderated],
+    AppealDecided: ["safety", "We reviewed your appeal", moderated],
   };
   const [kind, text, href] =
     rows[n.kind] ?? (["match", "Something new in the grove", "/feed"] as const);

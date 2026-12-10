@@ -4,7 +4,7 @@
 
 import { attempt, failure, ok, type Result } from "@/lib/api/result";
 import { GOOGLE_UNAVAILABLE, googleIdToken } from "@/lib/google";
-import { ApiRequestError } from "@/lib/http";
+import { ApiRequestError, hasSession, SERVER_FAULT_MESSAGE } from "@/lib/http";
 import { demoResult, get, isDemo, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { normalizeEmail } from "@/lib/rules/validation";
@@ -245,5 +245,24 @@ export const authService = {
     } catch (error) {
       return failure(error);
     }
+  },
+
+  /** POST /auth/account/restore: cancel a pending deletion while still signed in (the suspension
+      screen, PRD §19). Without a session there is nothing to call: signing in restores. */
+  async restoreAccount(): Promise<Result> {
+    if (!hasSession()) return ok();
+    const r = await attempt(() => authApi.restore());
+    if (r.ok) await loadSession();
+    return r;
+  },
+
+  /** POST /moderation-actions/{actionId}/appeal for the member's suspension. */
+  async appealSuspension(reason: string): Promise<Result> {
+    const actionId = get().suspension?.actionId;
+    if (!actionId) return { ok: false, error: SERVER_FAULT_MESSAGE };
+    const r = await attempt(() => authApi.appeal(actionId, reason.trim()));
+    if (r.ok)
+      set((s) => ({ ...s, suspension: s.suspension && { ...s.suspension, appealed: true } }));
+    return r;
   },
 };

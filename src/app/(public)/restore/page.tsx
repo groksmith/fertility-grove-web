@@ -38,9 +38,9 @@ export default function RestorePage() {
       </p>
       <div className="mt-7 flex flex-wrap gap-2">
         <Button
-          onClick={() => {
-            settingsService.restoreAccount();
-            router.push("/feed");
+          onClick={async () => {
+            const r = await settingsService.restoreAccount();
+            if (r.ok) router.push("/feed");
           }}
         >
           Restore my account

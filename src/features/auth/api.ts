@@ -1,5 +1,6 @@
 /* The auth and "my account" endpoints (docs/api/swagger.json), as typed calls. */
 
+import type { GuidelinesDto, ModeratorActionDto, SuspensionDto } from "@/lib/api/moderation";
 import { httpClient } from "@/lib/http";
 
 /* ------------------------------------------------------------------ DTOs */
@@ -26,6 +27,8 @@ export interface CurrentUser {
   createdAt: string;
   mustAcceptTerms: boolean;
   termsVersion: string | null;
+  /** Suspended by a moderator: only the suspension screen opens (PRD §19). */
+  isSuspended?: boolean;
 }
 
 export interface SignUpStatus {
@@ -214,6 +217,20 @@ export const authApi = {
     }),
   requestDeletion: (deletePostsAndComments: boolean) =>
     httpClient.post<{ deletesOn: string }>("/auth/account/deletion", { deletePostsAndComments }),
+  /** POST /auth/account/restore: cancel a pending deletion (the suspension screen's Restore). */
+  restore: () => httpClient.post("/auth/account/restore", undefined, { noGateRedirect: true }),
+
+  /* Suspension (PRD §19): the only screen a suspended member reaches. */
+  suspension: () => httpClient.get<SuspensionDto>("/account/suspension", { noGateRedirect: true }),
+  moderationAction: (actionId: string) =>
+    httpClient.get<ModeratorActionDto>(`/moderation-actions/${actionId}`, { noGateRedirect: true }),
+  appeal: (actionId: string, reason: string) =>
+    httpClient.post<{ appealId: string }>(
+      `/moderation-actions/${actionId}/appeal`,
+      { actionId, reason },
+      { noGateRedirect: true },
+    ),
+  guidelines: () => httpClient.get<GuidelinesDto>("/community-guidelines", anon),
 
   /* The member's own snapshot, read by the session loader. */
   onboarding: () => httpClient.get<OnboardingState>("/onboarding", { noGateRedirect: true }),

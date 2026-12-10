@@ -143,6 +143,10 @@ export interface Comment {
   status: ContentStatus;
   /** The author appealed a moderator's removal (PRD §19). */
   appealed?: boolean;
+  /** The moderator's decision behind a removal: what an appeal is filed against. */
+  removalActionId?: string;
+  /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
+  canAppeal?: boolean;
 }
 
 export interface Post {
@@ -165,6 +169,10 @@ export interface Post {
   /** Crisis words waiting in the Priority queue: never shown to guests. */
   crisisPending?: boolean;
   appealed?: boolean;
+  /** The moderator's decision behind a removal: what an appeal is filed against. */
+  removalActionId?: string;
+  /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
+  canAppeal?: boolean;
   minutesAgo: number;
   up: number;
   down: number;
