@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import { env } from "@/config/env";
 import { Providers } from "./providers";
 
 /* The live site's faces: Instrument Serif for headlines, Instrument Sans for text. */
@@ -19,6 +20,7 @@ const instrument = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(env.siteUrl),
   title: "Fertility Grove",
   openGraph: { images: ["/assets/brand/og.png"] },
   description: "A private community for people going through infertility, and their partners.",

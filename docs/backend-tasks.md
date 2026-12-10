@@ -5,7 +5,7 @@
 **How to hand back:** merge to `dev` and **regenerate `docs/api-handoff.md`** (the running API
 serves `swagger.json`). We pull both with `yarn sync:docs`; anything not in them reads as not done.
 
-The next new ask is **B25** / **O2**.
+The next new ask is **B26** / **O3**.
 
 Rules for this file: `.claude/skills/handoff-docs/SKILL.md`.
 
@@ -396,4 +396,31 @@ whatever their case or separators; an unknown activity `action` reads "{who} upd
 
 **FE follow-up when shipped:** adjust the maps in `src/lib/api/enums.ts` (family section) and
 `activityText` in `src/features/family/hooks.ts`.
+
+## B25 — Help, guidelines and the sitemap: three questions
+
+The web app now reads `GET /help`, `GET /community-guidelines` and `GET /public/sitemap`.
+- **Signed-out visitors:** Help and the community guidelines are read signed out (the Help page is
+  public). The swagger lists both under bearer auth. Confirm they answer without a token.
+- **`crisisResources` on `/help`:** what the strings are, and whether the web app should show them.
+  Today the Help page keeps its own crisis card (988), so the resources are always reachable.
+- **Learn articles in the sitemap:** `/public/sitemap` lists groups and posts. The public library
+  (`/library/{id}`) is not in it. Add published articles, with their last change.
+
+**Today:** Help shows the API's answers, or its own six while the API has none. A new "Community
+guidelines" section on Help shows the API's text and rules. `sitemap.xml` lists the public pages
+plus the API's groups and posts.
+
+**FE follow-up when shipped:** show the crisis resources if asked; add articles in
+`src/lib/sitemap.ts`.
+
+## O2 — Set the web app's public address per deploy
+
+The sitemap, `robots.txt` and link previews need the web app's own address. It is read from
+`NEXT_PUBLIC_SITE_URL` and defaults to `https://fertilitygrove.com`, which is wrong for staging.
+
+**Ask:** add `NEXT_PUBLIC_SITE_URL` to the `.env` secret of each deploy (staging: the staging web
+address; production: `https://fertilitygrove.com` or the app's own address).
+
+**Today:** both deploys use `https://fertilitygrove.com`.
 

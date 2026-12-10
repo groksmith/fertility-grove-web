@@ -160,6 +160,25 @@ const GUIDELINES = {
   mustAccept: false,
 };
 
+// Help answers set by admins (PRD §4).
+const HELP = {
+  crisisResources: ["Call or text 988"],
+  answers: [
+    {
+      id: "h2",
+      question: "Is Fertility Grove free?",
+      answer: "Yes, the community is free.",
+      sortOrder: 2,
+    },
+    {
+      id: "h1",
+      question: "Who runs Fertility Grove?",
+      answer: "A small team who went through infertility themselves.",
+      sortOrder: 1,
+    },
+  ],
+};
+
 // AI credits (PRD §18): deliberately not the prototype's sample values (config CREDITS).
 const CREDITS_ME = {
   freeCredits: 9,
@@ -374,6 +393,7 @@ const GETS: [RegExp, unknown][] = [
   ],
   [/^\/moderation-actions\/[^/]+$/, MODERATOR_ACTION],
   [/^\/community-guidelines$/, GUIDELINES],
+  [/^\/help$/, HELP],
   [/^\/credits$/, CREDITS_ME],
   [/^\/credits\/purchases$/, [PURCHASE]],
   [
@@ -618,6 +638,7 @@ export const fixtures = {
   ARTICLE_CARD,
   MODERATOR_ACTION,
   GUIDELINES,
+  HELP,
   MEMBER_PROFILE,
   CREDITS_ME,
   PURCHASE,

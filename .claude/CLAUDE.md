@@ -21,7 +21,8 @@ auth, onboarding, profile and settings, groups, posts, stories, follows, matchin
 messages, notifications, partners, Learn, guest browsing, AI credits (balance, packs, Stripe
 checkout), the Grove Guide (answers streamed as server-sent events via `httpClient.stream`, chats,
 ratings, appointment lists), the family space (shared items, family notes, activity; swagger only,
-B24) and the member side of moderation (reports, appeals, suspension; DTOs in
+B24), Help content (answers, community guidelines), the public sitemap and the member side of
+moderation (reports, appeals, suspension; DTOs in
 `src/lib/api/moderation.ts`). Each domain is a
 `src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What the web app
 doesn't call yet — the support inbox — stays on the local store
@@ -227,7 +228,10 @@ public/
   assets/               # All static images, films and plates — never at public/ root or in src/
 ```
 
-`src/app/icon.png` and `apple-icon.png` are Next metadata file conventions and stay in `app/`.
+`src/app/icon.png` and `apple-icon.png` are Next metadata file conventions and stay in `app/`, as do
+`sitemap.ts` (public pages plus the API's `/public/sitemap`, built by `lib/sitemap.ts`) and
+`robots.ts` (keeps member routes out; a new member route goes in its list). Both use `env.siteUrl`
+(`NEXT_PUBLIC_SITE_URL`, ops O2).
 
 **Dependency flow:** `app/ → features/ → lib/ → config/ → types/`, with `components/` below app:
 `app` → features, all components, lib, config, hooks, types · `components/common` → features, ui,
