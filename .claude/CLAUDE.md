@@ -3,10 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Built on the **Next.js kit** (`claude-nextjs-kit`): its structure, skills, agents and guards, with this
-project's facts and rules filled in. It follows the same conventions as `pharos-web` (tooling,
-layering, naming, quality gates). Where this project differs from the kit or from Pharos, it is
-because Fertility Grove is a different product, and the difference is spelled out here — **this file
-wins** over the kit's defaults and over habits carried from Pharos. It loads every session, so it
+project's facts and rules filled in. Where this project differs from the kit, the difference is
+spelled out here — **this file wins** over the kit's defaults. It loads every session, so it
 holds rules only; the why and how live in the named skill (→ `skill`).
 
 ## Project Overview
@@ -18,15 +16,20 @@ covers the member app only; the moderator and admin panel (PRD §19–20) is out
 
 **The backend** (`fertility-grove-backend`, `api.fertilitygrove.click`, contract in `docs/api/`) serves
 auth, onboarding, profile and settings, groups, posts, stories, follows, matching, mentoring,
-messages, notifications, partners, Learn and guest browsing. Each domain is a
-`src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What it doesn't
-serve yet — Grove Guide, credits, family space, moderation (reports, appeals, suspension), the
-support inbox — stays on the local store in `src/lib/mock-server/` (marked `TODO(api)`; tracked as
-`docs/backend-tasks.md` B9). That store is also the **client cache**: queries map API answers into
-its collections, so the approved screens and their selectors read the same shapes as before.
+messages, notifications, partners, Learn, guest browsing, AI credits (balance, packs, Stripe
+checkout), the Grove Guide (answers streamed as server-sent events via `httpClient.stream`, chats,
+ratings, appointment lists), the family space (shared items, family notes, activity; swagger only,
+Jira FG-63), Help content (answers, community guidelines), the public sitemap and the member side of
+moderation (reports, appeals, suspension; DTOs in
+`src/lib/api/moderation.ts`). Each domain is a
+`src/features/<name>/` module whose `service.ts` calls it through `@/lib/http`. What the web app
+doesn't call yet — the support inbox — stays on the local store
+in `src/lib/mock-server/` (marked `TODO(api)`; tracked as Jira FG-55). That store
+is also the **client cache**: queries map API answers into its collections, so the approved screens
+and their selectors read the same shapes as before.
 
 Three rules keep the approved prototype UI visible while the backend fills in:
-- **Samples while empty** (`src/lib/api/samples.ts`, B20): when an unfiltered catalogue list
+- **Samples while empty** (`src/lib/api/samples.ts`; launch content: Jira FG-65): when an unfiltered catalogue list
   (Learn articles, groups, success stories, the public feed, the member's For you feed, peer,
   mentor and group matches) answers empty, the prototype's seed items stand in, marked
   `sample: true`, tagged "Sample" (`SampleTag`) and **read-only**. Services answer
@@ -35,8 +38,8 @@ Three rules keep the approved prototype UI visible while the backend fills in:
   notifications, the member's own posts, Sunlight history) never get samples.
 - **Prototype values while empty** (`src/lib/api/prototype-fill.ts`): a field the API doesn't send
   yet (another member's Sunlight, "Who it's for", posts this week, a mentor's topics and places, an
-  article's next review date) shows the prototype's value, never hidden, blank or 0, and has a
-  `B<n>`. The helpers return `{ value, sample }`; a real API value always wins. A filled block gets
+  article's next review date) shows the prototype's value, never hidden, blank or 0, and cites its Jira
+  task (`Jira FG-<n>`) or says "not in the PRD, no backend ask". The helpers return `{ value, sample }`; a real API value always wins. A filled block gets
   `SampleTag`, a filled inline count or date `SampleValue` (dotted underline + the sample note).
   When the backend sends them, the PO asks for all of it to go at once: delete the module and its
   call sites (grep `prototype-fill`).
@@ -85,10 +88,11 @@ disagree, ask which one wins (a PO question) rather than picking one.
 **Working documents, one per audience** (rules → `handoff-docs`; guarded by `src/docs-rules.test.ts`,
 each check skipped while its file does not exist): `docs/fe-tasks.md` (for us, temporary — delete each
 task when done, the file when empty) · `docs/po-questions.md` (for the PO, plain words; no ids, `§`
-references, codes or endpoints; `Q<n>`) · `docs/backend-tasks.md` (`B<n>` backend / `O<n>` ops asks,
-each opening with the PO's answer when there is one; the backend hands back by updating
-`api-handoff.md` on `dev`, which `yarn sync:docs` pulls). Numbers are never reused; each file's header
-holds the next free one.
+references, codes or endpoints; `Q<n>`) · **backend and ops asks are Jira tasks** on the FG board
+(`[Web][BE…]`, assigned to the backend lead; PRD rules only, each built on the PO's answer when there
+is one; code cites them as `Jira FG-<n>`; the backend hands back by updating `api-handoff.md` on
+`dev`, which `yarn sync:docs` pulls). There is no backend-asks file in the repo. Q numbers are never
+reused; the PO file's header holds the next free one.
 
 ## Commands
 
@@ -116,7 +120,7 @@ yarn sync:docs       # Pull the contract docs in docs/prd + docs/api from the ba
   pushes to `development` / `master`. Check results by **exit code**, never by the tail of the output.
 - Biome: 2-space indent, `lineWidth: 100`, double quotes, semicolons, trailing commas, `import type`
   for type-only imports, organised imports, `noTailwindRawColors`. **Project deviations from the kit:**
-  `noNonNullAssertion` and `noArrayIndexKey` are off (as in Pharos). A suppression goes on the line
+  `noNonNullAssertion` and `noArrayIndexKey` are off. A suppression goes on the line
   **above the element** (Biome 2 ignores one placed between JSX attributes), one rule per comment,
   with the reason.
 - ⚠️ **`yarn build` and `yarn dev` share `.next/`, and the build wins.** Use `yarn build:check` while
@@ -148,7 +152,8 @@ into E2E (→ `toolchain`, `playwright-testing`).
 - **Guards (Vitest, scan the source)** — `src/architecture.test.ts` (dependency flow below),
   `src/styles/theme.test.ts` (WCAG AA contrast of token pairs, no utility shadowing),
   `src/components/shared/FormField.test.tsx` (label/hint/error wiring, axe),
-  `src/docs-rules.test.ts` (working documents). Never silence a guard by widening it.
+  `src/docs-rules.test.ts` (working documents), `src/repo-toolkit-only.test.ts` (repo-only skills
+  and agents). Never silence a guard by widening it.
 
 Runners are separated by directory: Vitest owns `src/**`, Playwright owns `tests/**`.
 
@@ -223,7 +228,10 @@ public/
   assets/               # All static images, films and plates — never at public/ root or in src/
 ```
 
-`src/app/icon.png` and `apple-icon.png` are Next metadata file conventions and stay in `app/`.
+`src/app/icon.png` and `apple-icon.png` are Next metadata file conventions and stay in `app/`, as do
+`sitemap.ts` (public pages plus the API's `/public/sitemap`, built by `lib/sitemap.ts`) and
+`robots.ts` (keeps member routes out; a new member route goes in its list). Both use `env.siteUrl`
+(`NEXT_PUBLIC_SITE_URL`, set per deploy).
 
 **Dependency flow:** `app/ → features/ → lib/ → config/ → types/`, with `components/` below app:
 `app` → features, all components, lib, config, hooks, types · `components/common` → features, ui,
@@ -392,26 +400,86 @@ From the kit (`.claude/skills/`):
 `requireSession()`/proxy gate — the member layout gates on the loaded session; no sonner);
 `shadcn-ui` doesn't apply (own primitives in `components/ui`).
 
-Third-party skills (vendored by the kit — sources and licences in the kit's `README.md`):
+Third-party skills (vendored copies in `.claude/skills/`, MIT unless noted):
 
 | Skill | Use when | Skill | Use when |
 |---|---|---|---|
 | animate | Building an animation from scratch | improve-animations | Read-only motion audit and fix plan |
 | animation-performance | Janky animations; composite-only properties | mobile-native | Making a web app feel native on a phone |
-| apple-design | Gestures, springs, materials, Apple-style foundations | prototype | Divergent UI versions behind a picker (explicit only) |
-| ask-sonner | Sonner toasts (not used here yet) | react-best-practices | React/Next.js performance guidelines |
-| break-ui | Stress-testing UI with worst-case data | review-animations | Strict motion review (explicit only) |
-| composition-patterns | Compound components over boolean props | web-design-guidelines | Review against the Web Interface Guidelines |
-| emil-design-eng | UI polish and details | frontend-design | Aesthetic direction for non-templated UI |
+| animation-vocabulary | Naming a motion effect | prototype | Divergent UI versions behind a picker (explicit only) |
+| apple-design | Gestures, springs, materials, Apple-style foundations | react-best-practices | React/Next.js performance guidelines |
+| ask-sonner | Sonner toasts (not used here yet) | redesign-existing-projects | Audit for generic AI patterns on existing screens |
+| break-ui | Stress-testing UI with worst-case data | remove-animations | Taking out motion the UI doesn't need |
+| choreograph | Several elements moving together | review-animations | Strict motion review |
+| composition-patterns | Compound components over boolean props | skill-creator | Writing or improving a repo skill (it lives in `.claude/skills/`) |
+| emil-design-eng | UI polish and details | ui-ux-pro-max | UX, accessibility and stack rules (its search script) |
+| find-animation-opportunities | Where the UI should (and shouldn't) animate | web-design-guidelines | Review against the Web Interface Guidelines |
+| frontend-design | Aesthetic direction for non-templated UI | minimalist-ui | Restraint: fewer borders, more space, quiet hierarchy |
+| gestures | Drag, swipe and sheet interactions | full-output-enforcement | Complete, unabridged output |
 
-Also used on this project (installed globally, see README "Design skills used"): `design-taste-frontend`,
-`impeccable` (owns `PRODUCT.md`, `DESIGN.md`, `.impeccable/`), `ui-ux-pro-max`, `design-system`,
-`find-animation-opportunities`.
+Sources: `emilkowalski/skills` (animate, animation-performance, animation-vocabulary, apple-design,
+ask-sonner, break-ui, choreograph, emil-design-eng, find-animation-opportunities, gestures,
+improve-animations, mobile-native, prototype, remove-animations, review-animations);
+`vercel-labs/agent-skills` (web-design-guidelines, react-best-practices, composition-patterns);
+Anthropic (frontend-design, skill-creator: Apache 2.0, `LICENSE.txt`); `nextlevelbuilder/ui-ux-pro-max-skill`
+(ui-ux-pro-max, design, design-system, ui-styling, brand, banner-design, slides); `Leonxlnx/taste-skill`
+(design-taste-frontend and `-v1`, redesign-existing-projects, minimalist-ui, gpt-taste,
+high-end-visual-design, industrial-brutalist-ui, stitch-design-taste, image-to-code,
+imagegen-frontend-web, imagegen-frontend-mobile, brandkit, full-output-enforcement).
+
+### Design work: these skills run by default
+
+Any task that builds or changes UI uses the skills below **without being asked**. The dev never has
+to name them. The aim is UI that is structured, consistent and deliberate, never generic AI output.
+Read each `SKILL.md` and apply it; don't just mention it. Approved screens stay as approved (only
+what the task changes is in scope).
+
+1. **Before building:** `frontend-design` for direction (inside `DESIGN.md`'s fixed system);
+   `ui-ux-pro-max`'s UX search for the pattern at hand (`--domain ux`, `--stack nextjs`);
+   `component-design` for where it lives and what already exists (reuse before building); then the
+   domain skill: `forms`, `tailwind-css-patterns`, `responsive-patterns`, `a11y`; `landing-page-design`
+   for the landing page; `implement-design` / `figma-designer` for Figma.
+2. **While building:** `emil-design-eng` for polish judgement; `minimalist-ui` for restraint;
+   `mobile-native` for anything touch or phone-sized. Motion goes through `animate` (plus
+   `choreograph` for several moving parts, `gestures` for drag or swipe, `animation-performance` for
+   jank), always within the `motion` skill's rules.
+3. **Before handing back:** `ui-validate` (this repo's rules), then `web-design-guidelines`;
+   `redesign-existing-projects`' audit for generic AI patterns; `review-animations` whenever motion
+   changed; `break-ui`'s worst-case data (long names, empty, huge counts, non-Latin text) on any new
+   screen, without leaving its demo toggle in the code. Fix what they find before reporting done.
+
+Opt-in only, when the task asks for it: `prototype` (several versions to choose from); the style
+presets `gpt-taste`, `high-end-visual-design`, `industrial-brutalist-ui`; marketing and brand work
+outside the app (`design-taste-frontend` for a marketing page, `design`, `design-system`, `brand`,
+`brandkit`, `banner-design`, `slides`, `ui-styling`); image work (`image-to-code`,
+`imagegen-frontend-web`, `imagegen-frontend-mobile`, `stitch-design-taste`).
 
 ⚠️ **Skills never override this file.** Where one prescribes its own palette, fonts, component
-library, shadcn edits or an `end-action` colour, the project rules win: fixed brand palette and
-Instrument fonts, semantic tokens only, our own `components/ui` primitives (no shadcn). Use them for their
-judgement (motion, polish, edge cases, UX review), not their house style.
+library, shadcn edits, dark mode or an `end-action` colour, the project rules win: fixed brand palette and
+Instrument fonts, semantic tokens only, light only, art as backdrop only, our own `components/ui`
+primitives (no shadcn). Use them for their judgement (motion, polish, edge cases, UX review), not
+their house style. Reduced motion is the global block in `src/app/globals.css` and wins over the
+vendored advice. Every vendored design skill opens with a **Fertility Grove project overrides**
+block in its `SKILL.md` — read it first.
+
+⚠️ **Only what every dev has.** Every dev who clones this repo works with the same set: what the repo
+carries, and what ships with Claude Code itself — never what one dev added for themselves.
+- **The repo's:** skills in `.claude/skills/`, agents in `.claude/agents/`, commands in
+  `.claude/commands/` (none yet), and plugins `.claude/settings.json` enables (none). A skill or
+  plugin the team needs goes there, never into one dev's own setup.
+- **Claude Code's built-ins** — bundled skills (`code-review`, `simplify`, `run`, …) and built-in
+  agents (`general-purpose`, `Explore`, `Plan`, …) — are allowed: the same for every dev on the same
+  version. For the project's own work, prefer the repo's specialist agent where one fits.
+- **Never personal or account-level ones:** a dev's own `~/.claude/skills`, `commands` or `agents`,
+  an account upload (`design-skills:*`), account-synced skills (`anthropic-skills:*`), or a plugin
+  installed for themselves. Nobody else has them. Where one shares a name with a repo skill, the
+  repo's copy is the one: delete the personal copy. (`PRODUCT.md`, `DESIGN.md` and `.impeccable/`
+  were first written with the personal `impeccable` skill; they are now edited by hand.)
+- **Enforced, not just asked:** a `PreToolUse` hook in `.claude/settings.json` runs
+  `.claude/hooks/repo-toolkit-only.mjs` before every Skill and Agent call and
+  refuses anything personal or from an unshared plugin, whatever it is called. Built-ins are
+  recognised by being nothing else, so a new Claude Code version's additions pass on their own.
+  Guarded by `src/repo-toolkit-only.test.ts`.
 
 Project agents (`.claude/agents/`, from the kit) — spawn via the Agent tool for deep or parallel work.
 The same project rules bind them (the backend conventions above win over the agents' defaults):

@@ -35,7 +35,7 @@ jobs:
 
   # Every public and member route renders with no console error, CSP violation or missing asset.
   e2e:
-    # ⚠️ Pinned, not ubuntu-latest (same as pharos-web): Playwright 1.59 could not install Chromium's
+    # ⚠️ Pinned, not ubuntu-latest: Playwright 1.59 could not install Chromium's
     # system dependencies on Ubuntu 26.04. Recheck ubuntu-latest after a Playwright upgrade.
     runs-on: ubuntu-24.04
     steps:

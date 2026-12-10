@@ -27,6 +27,7 @@ export default function SuspendedPage() {
     shouldFocusError: false,
   });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (hydrated && !suspension) router.replace("/feed");
@@ -40,8 +41,12 @@ export default function SuspendedPage() {
       step={4}
       lede={
         <>
-          Until <strong className="text-ink">{suspension.until}</strong>. You can still appeal,
-          download your data or delete your account.
+          {suspension.until && (
+            <>
+              Until <strong className="text-ink">{suspension.until}</strong>.{" "}
+            </>
+          )}
+          You can still appeal, download your data or delete your account.
         </>
       }
     >
@@ -54,16 +59,20 @@ export default function SuspendedPage() {
         <h2 id="appeal-h" className="text-[18px] font-semibold">
           Appeal
         </h2>
-        {suspension.appealed ? (
+        {suspension.appealed || suspension.canAppeal === false ? (
           <p role="status" className="mt-2 text-[15px] leading-relaxed text-ink-soft">
-            We have your appeal. A person on our team will review it, and we&apos;ll tell you the
-            decision here and by email.
+            {suspension.appealed
+              ? "We have your appeal. A person on our team will review it, and we'll tell you the decision here and by email."
+              : "One appeal per decision, within 14 days."}
           </p>
         ) : (
           <form
             noValidate
             className="mt-3 space-y-4"
-            onSubmit={form.handleSubmit(() => settingsService.appeal())}
+            onSubmit={form.handleSubmit(async ({ appeal }) => {
+              const r = await settingsService.appeal(appeal);
+              setError(r.ok ? undefined : r.error);
+            })}
           >
             <FormField
               form={form}
@@ -76,7 +85,14 @@ export default function SuspendedPage() {
               rows={4}
             />
             <p className="text-[13px] text-muted">One appeal per decision, within 14 days.</p>
-            <Button type="submit">Send appeal</Button>
+            {error && (
+              <p role="alert" className="text-[13px] font-semibold text-danger">
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              Send appeal
+            </Button>
           </form>
         )}
       </section>

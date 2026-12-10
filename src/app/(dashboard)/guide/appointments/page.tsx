@@ -11,16 +11,20 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { EmptyState, FormField, PageHeader } from "@/components/shared";
+import { CrisisCard, EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
-import { APPOINTMENT_TYPES, CREDITS } from "@/config/options";
-import { creditTotal } from "@/features/credits";
-import { appointmentListSchema, guideService } from "@/features/guide";
+import { APPOINTMENT_TYPES } from "@/config/options";
+import { creditSettings, creditsLow, creditTotal, useCredits } from "@/features/credits";
+import { useSharedItems } from "@/features/family";
+import { appointmentListSchema, guideService, useAppointmentLists } from "@/features/guide";
+import { plural } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
+import { formatDate } from "@/lib/rules/credits";
+import { CRISIS_REPLY } from "@/lib/rules/guide";
 
 export default function AppointmentsPage() {
   const s = useStore();
@@ -32,15 +36,24 @@ export default function AppointmentsPage() {
     reValidateMode: "onSubmit",
     shouldFocusError: false,
   });
+  useCredits();
+  const listsQuery = useAppointmentLists();
+  // "Shared with partner" on each row.
+  useSharedItems(s.partner.linked);
   const [outOfCredits, setOutOfCredits] = useState(false);
+  const [crisis, setCrisis] = useState(false);
+  const [making, setMaking] = useState(false);
   const balance = creditTotal(s);
+  const settings = creditSettings(s);
+  const cost = settings.appointmentListCost;
+  const count = (l: (typeof lists)[number]) => l.questionCount ?? l.questions.length;
   const lists = [...s.appointmentLists].sort((a, b) =>
     (a.date ?? "9999").localeCompare(b.date ?? "9999"),
   );
 
   const next = lists.find((l) => l.date && l.date >= new Date().toISOString().slice(0, 10));
   const lede = next
-    ? `${next.questions.length} questions ready for your ${next.type.toLowerCase()} on ${new Date(`${next.date}T12:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`
+    ? `${count(next)} questions ready for your ${next.type.toLowerCase()} on ${new Date(`${next.date}T12:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`
     : "Tell the Guide what's coming up and get 8 to 12 questions to bring, grouped by topic.";
 
   return (
@@ -62,13 +75,22 @@ export default function AppointmentsPage() {
           <h2 className="text-[20px] font-semibold">Make a new list</h2>
           <form
             className="mt-5 space-y-5"
-            onSubmit={form.handleSubmit(({ type, date, onMind }) => {
-              const r = guideService.createList(type, date, onMind);
+            onSubmit={form.handleSubmit(async ({ type, date, onMind }) => {
+              if (making) return;
+              setMaking(true);
+              const r = await guideService.createList(type, date, onMind);
+              setMaking(false);
               if (!r.ok) {
                 if (r.code === "credits") setOutOfCredits(true);
                 else toast(r.error);
                 return;
               }
+              setOutOfCredits(false);
+              if (r.crisis) {
+                setCrisis(true);
+                return;
+              }
+              setCrisis(false);
               router.push(`/guide/appointments/${r.id}`);
             })}
           >
@@ -116,19 +138,44 @@ export default function AppointmentsPage() {
               <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> A list uses{" "}
-                  {CREDITS.appointmentListCost}.
+                  {cost}.
                 </span>
                 <LinkButton href="/credits" size="sm">
                   Buy credits
                 </LinkButton>
               </div>
             )}
+            {!outOfCredits && creditsLow(s) && (
+              // PRD §18's low-balance warning; the words wait on the PO (po-questions Q2).
+              <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
+                <span className="flex-1">
+                  <strong className="font-semibold">
+                    You have {plural(balance, "Grove Guide credit")} left.
+                  </strong>{" "}
+                  Free credits refill on {formatDate(settings.refill)}.
+                </span>
+                <LinkButton href="/credits" size="sm">
+                  Buy credits
+                </LinkButton>
+              </div>
+            )}
+            {crisis && (
+              <div className="space-y-3 rounded-[14px] bg-blue-tint px-5 py-4" role="status">
+                {CRISIS_REPLY.map((p) => (
+                  <p key={p} className="text-[15px] leading-relaxed text-ink">
+                    {p}
+                  </p>
+                ))}
+                <CrisisCard />
+                <p className="text-[13px] text-blue-ink">No credits used.</p>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit">
+              <Button type="submit" disabled={making}>
                 <CalendarCheck size={16} /> Make my list
               </Button>
               <p className="tabular text-[14px] text-ink-soft">
-                This list uses {CREDITS.appointmentListCost} credits. You have {balance} left.
+                This list uses {cost} credits. You have {balance} left.
               </p>
             </div>
             <p className="text-[13px] text-muted">
@@ -141,7 +188,9 @@ export default function AppointmentsPage() {
           <h2 id="saved-h" className="mb-3 text-[16px] font-semibold">
             My appointment questions
           </h2>
-          {lists.length ? (
+          {!s.demo && listsQuery.isPending ? (
+            <ListSkeleton count={2} />
+          ) : lists.length ? (
             <Panel className="p-2">
               <ul>
                 {lists.map((l) => (
@@ -162,7 +211,7 @@ export default function AppointmentsPage() {
                                 day: "numeric",
                               })
                             : "No date"}{" "}
-                          · {l.questions.length} questions
+                          · {count(l)} questions
                           {s.family.items.some((i) => i.refId === l.id) && " · Shared with partner"}
                         </span>
                       </span>

@@ -7,7 +7,7 @@
  * - Product-owner questions are read by someone non-technical, so they carry no keys: no
  *   requirement ids, backend ask numbers, status codes, error codes, endpoints or backticked code.
  *   Only the text after the first `---` line is checked; the header above it explains the rules.
- * - Backend (`B<n>`) and ops (`O<n>`) asks are never numbered twice.
+ * - Backend and ops asks are Jira tasks on the FG board, not a file here.
  *
  * Each check is skipped while its file does not exist. Adjust: DOCS_DIR, the file names, and
  * TECHNICAL_KEYS (add your spec's id formats).
@@ -23,13 +23,12 @@ import { describe, expect, it } from "vitest";
 const DOCS_DIR = join(cwd(), "docs");
 const FE_TASKS = "fe-tasks.md";
 const PO_QUESTIONS = "po-questions.md";
-const BACKEND_TASKS = "backend-tasks.md";
 
 /** Technical keys that must not appear in a PO question. */
 const TECHNICAL_KEYS: RegExp[] = [
   /\b(?:FR|NFR|OQ)-[A-Z0-9-]+/g, // requirement / open-question ids — add your spec's formats
   /§\s?\d+(?:\.\d+)*/g, // PRD section references (§19, §27.2)
-  /\b[BO]\d+\b/g, // backend / ops ask numbers
+  /\bFG-\d+\b/g, // Jira task keys
   /(?<![$\d.,])\b[45]\d\d\b/g, // HTTP status codes (not "$500")
   /\b[A-Z]+(?:_[A-Z]+)+\b/g, // error codes like ORDER_ALREADY_SHIPPED
   /\b(?:GET|POST|PUT|PATCH|DELETE) \//g, // endpoints
@@ -60,12 +59,7 @@ describe("handoff docs", () => {
     const found = TECHNICAL_KEYS.flatMap((key) => questions.match(key) ?? []);
     expect(
       found,
-      `rewrite these in everyday words; technical detail goes to ${BACKEND_TASKS}`,
+      "rewrite these in everyday words; technical detail goes to the Jira task",
     ).toEqual([]);
-  });
-
-  it.skipIf(!existsSync(path(BACKEND_TASKS)))("never reuses a backend or ops ask number", () => {
-    const ids = [...read(BACKEND_TASKS).matchAll(/^## ~*([BO]\d+)\b/gm)].map((m) => m[1]);
-    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 });

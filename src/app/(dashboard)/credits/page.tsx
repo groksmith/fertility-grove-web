@@ -4,26 +4,30 @@
    and when do free ones come back? Balance first, then packs, then history. */
 
 import { Spot } from "@/components/art/Scenes";
-import { PageHeader } from "@/components/shared";
+import { ListSkeleton, PageHeader } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { CREDITS } from "@/config/options";
-import { creditTotal } from "@/features/credits";
+import { creditSettings, creditTotal, useCredits, usePurchases } from "@/features/credits";
 import { plural } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
-import { formatDate, nextRefill, usd } from "@/lib/rules/credits";
+import { formatDate, usd } from "@/lib/rules/credits";
 
 export default function CreditsPage() {
   const s = useStore();
+  const credits = useCredits();
+  usePurchases();
   const total = creditTotal(s);
-  const refill = formatDate(nextRefill(s.me.signupDay));
+  const settings = creditSettings(s);
+  const refill = formatDate(settings.refill);
   const purchases = s.credits.purchases;
+
+  if (!s.demo && credits.isPending) return <ListSkeleton count={3} />;
 
   return (
     <>
       <PageHeader
         title="AI credits"
-        lede={`${plural(total, "credit")} left. Free credits refill to ${CREDITS.freePerMonth} on ${refill}; purchased credits never expire.`}
+        lede={`${plural(total, "credit")} left. Free credits refill to ${settings.freePerMonth} on ${refill}; purchased credits never expire.`}
         art={<Spot kind="lantern" size={88} className="hidden sm:block" />}
       />
 
@@ -34,15 +38,17 @@ export default function CreditsPage() {
               <p className="text-[14px] text-muted">Balance</p>
               <p className="tabular mt-1 text-[36px] leading-none font-semibold">{total}</p>
               <p className="mt-2 text-[13px] text-muted">
-                {Math.floor(total / CREDITS.questionCost)} Guide questions, or{" "}
-                {Math.floor(total / CREDITS.appointmentListCost)} appointment lists
+                {Math.floor(total / settings.questionCost)} Guide questions, or{" "}
+                {Math.floor(total / settings.appointmentListCost)} appointment lists
               </p>
             </div>
             <div>
               <p className="text-[14px] text-muted">Free this month</p>
               <p className="tabular mt-1 text-[24px] font-semibold">
                 {s.credits.free}{" "}
-                <span className="text-[15px] font-normal text-muted">/ {CREDITS.freePerMonth}</span>
+                <span className="text-[15px] font-normal text-muted">
+                  / {settings.freePerMonth}
+                </span>
               </p>
               <p className="mt-2 text-[13px] text-muted">Used first · refills on {refill}</p>
             </div>
@@ -58,7 +64,7 @@ export default function CreditsPage() {
               Buy credits
             </h2>
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {CREDITS.packs.map((p, i) => (
+              {settings.packs.map((p, i) => (
                 <li key={p.id}>
                   <Panel className="flex h-full flex-col p-5">
                     <span
@@ -88,7 +94,9 @@ export default function CreditsPage() {
               ))}
             </ul>
             <p className="mt-3 text-[13px] text-muted">
-              Packs are non-refundable. Sample prices: the final numbers are still being set.
+              Packs are non-refundable.
+              {/* The prototype's prices stand in only until GET /credits sends the admins' packs. */}
+              {!s.credits.packs?.length && " Sample prices: the final numbers are still being set."}
             </p>
           </section>
         </div>
@@ -101,12 +109,12 @@ export default function CreditsPage() {
             {purchases.length ? (
               <ul>
                 {purchases.map((p) => {
-                  const pack = CREDITS.packs.find((x) => x.id === p.packId);
+                  const pack = settings.packs.find((x) => x.id === p.packId);
                   return (
                     <li key={p.id} className="flex items-center gap-3 rounded-[14px] p-3">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-semibold">
-                          {pack?.name} · {p.credits} credits
+                          {p.packName ?? pack?.name} · {p.credits} credits
                         </span>
                         <span className="block text-[13px] text-muted">
                           {p.daysAgo === 0 ? "Today" : `${p.daysAgo} days ago`}
@@ -117,9 +125,13 @@ export default function CreditsPage() {
                           {usd(p.price)}
                         </span>
                         <span
-                          className={`block text-[13px] font-semibold ${p.status === "paid" ? "text-green-ink" : "text-danger"}`}
+                          className={`block text-[13px] font-semibold ${p.status === "paid" ? "text-green-ink" : p.status === "failed" ? "text-danger" : "text-muted"}`}
                         >
-                          {p.status === "paid" ? "Paid" : "Failed"}
+                          {p.status === "paid"
+                            ? "Paid"
+                            : p.status === "failed"
+                              ? "Failed"
+                              : "Pending"}
                         </span>
                       </span>
                     </li>

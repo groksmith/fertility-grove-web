@@ -7,6 +7,7 @@ export {
   useGroupPosts,
   useMyContent,
   usePost,
+  useRemovalAction,
   useSaved,
 } from "./hooks";
 export { usePublicFeed, usePublicGroup, usePublicGroups, usePublicPost } from "./public";

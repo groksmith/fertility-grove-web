@@ -18,6 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { journey, person } from "@/features/auth";
+import { useAppointmentLists } from "@/features/guide";
 import { articleCover, learnService, useSavedArticles } from "@/features/learn";
 import { savedItems, useSaved } from "@/features/posts";
 import { storyService } from "@/features/stories";
@@ -108,6 +109,7 @@ export default function SavedPage() {
   // GET /profile/me/saved, the saved articles and the "Worth saving" suggestions.
   const postPages = useSaved();
   const articlePages = useSavedArticles();
+  useAppointmentLists();
   const { posts, stories, articles } = savedItems(s);
   const [kind, setKind] = useState<Kind>("all");
   const { leaving, fold } = useFoldAway();

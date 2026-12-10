@@ -7,6 +7,7 @@ import { codesOf } from "@/lib/api/options";
 import { refresh } from "@/lib/api/query-client";
 import { attempt, crisisOf, fail, failure, ok, type Result } from "@/lib/api/result";
 import { isApiId, sampleOnly } from "@/lib/api/samples";
+import { SERVER_FAULT_MESSAGE } from "@/lib/http";
 import { demoResult, get, isDemo, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { MSG } from "@/lib/rules/validation";
@@ -25,6 +26,15 @@ function gate(groupId?: string, action = "post"): Result | null {
 }
 
 const refreshPosts = () => refresh(postKeys.all, ["groups"], ["dashboard"]);
+
+/** File the appeal. The API sends the decision's id with every removed item; without one the
+    screen hides Appeal, so this only guards. */
+async function appealRemoval(actionId: string | undefined, reason: string): Promise<Result> {
+  if (!actionId) return fail(SERVER_FAULT_MESSAGE);
+  const r = await attempt(() => postsApi.appeal(actionId, reason.trim()));
+  if (r.ok) void refresh(postKeys.mine, ["moderation-action", actionId]);
+  return r;
+}
 
 /** The next vote after a tap: the same direction again removes it (PRD §9). */
 const nextVote = (current: Vote, tapped: Vote): Vote => (current === tapped ? 0 : tapped);
@@ -110,10 +120,16 @@ export const postService = {
     }
   },
 
-  /** Appeal a moderator's removal (PRD §19). TODO(api): no moderation endpoints yet (M4). */
-  appeal(id: string) {
+  /** POST /moderation-actions/{removalActionId}/appeal: appeal a moderator's removal (PRD §19). */
+  async appeal(id: string, reason: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.appeal(id));
-    set((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? { ...p, appealed: true } : p)) }));
+    const r = await appealRemoval(get().posts.find((p) => p.id === id)?.removalActionId, reason);
+    if (r.ok)
+      set((s) => ({
+        ...s,
+        posts: s.posts.map((p) => (p.id === id ? { ...p, appealed: true } : p)),
+      }));
+    return r;
   },
 
   /** DELETE /posts/{id}. */
@@ -260,13 +276,16 @@ export const postService = {
     }
   },
 
-  /** TODO(api): no moderation endpoints yet (M4). */
-  appealComment(id: string) {
+  /** POST /moderation-actions/{removalActionId}/appeal for a removed reply (PRD §19). */
+  async appealComment(id: string, reason: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.appealComment(id));
-    set((s) => ({
-      ...s,
-      comments: s.comments.map((c) => (c.id === id ? { ...c, appealed: true } : c)),
-    }));
+    const r = await appealRemoval(get().comments.find((c) => c.id === id)?.removalActionId, reason);
+    if (r.ok)
+      set((s) => ({
+        ...s,
+        comments: s.comments.map((c) => (c.id === id ? { ...c, appealed: true } : c)),
+      }));
+    return r;
   },
 
   /** DELETE /comments/{id}. */

@@ -52,6 +52,7 @@ import {
   savedItems,
   score,
   useMyContent,
+  useRemovalAction,
   useSaved,
 } from "@/features/posts";
 import {
@@ -70,7 +71,7 @@ import { minutesSince } from "@/lib/api/enums";
 import { memberFromRef } from "@/lib/api/members";
 import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural, timeAgo } from "@/lib/format";
-import { type State, useStore } from "@/lib/mock-server";
+import { type Result, type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
 import { LEVELS, levelIndex, nextLevel, progress } from "@/lib/rules/sunlight";
 import { checks } from "@/lib/rules/validation";
@@ -794,20 +795,26 @@ function RecentActivity({ onOpen }: { onOpen: (t: Tab) => void }) {
   );
 }
 
-/** "Removed by a moderator", with Appeal (PRD §19) and Delete. One appeal per
-    decision. TODO(api): no posts or appeals API yet; this edits the mock. */
+/** "Removed by a moderator", with Appeal (PRD §19) and Delete. One appeal per decision, within
+    14 days: GET /moderation-actions/{actionId} says whether it was or still can be appealed. */
 function Removed({
   what,
+  actionId,
   appealed,
+  canAppeal = true,
   onAppeal,
   onDelete,
 }: {
   what: "post" | "reply";
+  actionId?: string;
   appealed?: boolean;
-  onAppeal: () => void;
+  canAppeal?: boolean;
+  onAppeal: (reason: string) => Result | Promise<Result>;
   onDelete: () => void;
 }) {
+  useRemovalAction(actionId);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
   // The message shows on submit and stays until the next one; nothing takes focus.
   const form = useForm({
     resolver: zodResolver(removalAppealSchema),
@@ -826,7 +833,7 @@ function Removed({
         )}
       </p>
       <div className="flex gap-2">
-        {!appealed && (
+        {!appealed && canAppeal && (
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             Appeal
           </Button>
@@ -844,8 +851,10 @@ function Removed({
         <form
           noValidate
           className="space-y-4"
-          onSubmit={form.handleSubmit(() => {
-            onAppeal();
+          onSubmit={form.handleSubmit(async ({ why }) => {
+            const r = await onAppeal(why);
+            if (!r.ok) return setError(r.error);
+            setError(undefined);
             setOpen(false);
             toast("Appeal sent");
           })}
@@ -861,8 +870,15 @@ function Removed({
             rows={4}
           />
           <p className="text-[13px] text-muted">One appeal per decision, within 14 days.</p>
+          {error && (
+            <p role="alert" className="text-[13px] font-semibold text-danger">
+              {error}
+            </p>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
-            <Button type="submit">Send appeal</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              Send appeal
+            </Button>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
@@ -889,8 +905,10 @@ function RemovedPost({ post }: { post: Post }) {
       <p className="mt-1.5 line-clamp-3 text-[15px] leading-relaxed text-ink-soft">{post.body}</p>
       <Removed
         what="post"
+        actionId={post.removalActionId}
         appealed={post.appealed}
-        onAppeal={() => postService.appeal(post.id)}
+        canAppeal={post.canAppeal}
+        onAppeal={(why) => postService.appeal(post.id, why)}
         onDelete={() => {
           postService.remove(post.id);
           toast("Post deleted");
@@ -996,8 +1014,10 @@ function RepliesTab() {
                 {c.status === "removed" ? (
                   <Removed
                     what="reply"
+                    actionId={c.removalActionId}
                     appealed={c.appealed}
-                    onAppeal={() => postService.appealComment(c.id)}
+                    canAppeal={c.canAppeal}
+                    onAppeal={(why) => postService.appealComment(c.id, why)}
                     onDelete={() => {
                       postService.removeComment(c.id);
                       toast("Reply deleted");

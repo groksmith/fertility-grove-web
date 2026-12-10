@@ -17,6 +17,8 @@ export interface NotificationDto {
   postTitle: string | null;
   commentId: string | null;
   conversationId: string | null;
+  /** The moderator's decision a ModeratorAction or AppealDecided row is about. */
+  moderatorActionId?: string | null;
   isRead: boolean;
   createdAt: string;
 }
@@ -34,6 +36,12 @@ export function toNotification(n: NotificationDto): Notification {
   const post = n.postId ? `/posts/${n.postId}${n.commentId ? `#c-${n.commentId}` : ""}` : "/feed";
   const conv = n.conversationId ? `/messages/${n.conversationId}` : "/messages";
   const profile = n.actorHandle ? `/u/${n.actorHandle}` : "/dashboard";
+  // The decision (`moderatorActionId`) is about a reply, a post, or the member themself.
+  const moderated = n.commentId
+    ? "/dashboard?tab=replies"
+    : n.postId
+      ? "/dashboard?tab=posts"
+      : "/dashboard";
   const rows: Record<string, [NotificationKind, string, string]> = {
     Reply: ["reply", `${actor} replied in ${title}`, post],
     NewFollower: ["follow", `${actor} started following you`, profile],
@@ -69,6 +77,18 @@ export function toNotification(n: NotificationDto): Notification {
       "/settings#partner",
     ],
     PartnerLeft: ["partner", "Your partner has left Fertility Grove", "/settings#partner"],
+    // PRD §15's table names these two but gives no wording: placeholders until the PO words them
+    // (docs/po-questions.md Q2). The partner shows by first name, as in the other partner rows.
+    FamilyItemShared: [
+      "family",
+      `${actor} shared something with you in your family space`,
+      "/family",
+    ],
+    CreditsLow: ["credits", "Your Grove Guide credits are running low", "/credits"],
+    // PRD §15a's moderation email subjects. The row opens the Dashboard tab that lists the removed
+    // item with its Appeal; a suspended member is sent to the suspension screen by the layout.
+    ModeratorAction: ["safety", "About your activity on Fertility Grove", moderated],
+    AppealDecided: ["safety", "We reviewed your appeal", moderated],
   };
   const [kind, text, href] =
     rows[n.kind] ?? (["match", "Something new in the grove", "/feed"] as const);
@@ -94,8 +114,8 @@ export function useNotifications() {
       ),
     apply: (s, d, page) => {
       const fresh = d.notifications.map(toNotification);
-      // TODO(api): B18. The row shows who acted; until the API sends their avatar, someone not
-      // cached yet gets the default avatar from their handle and name (never overwriting one).
+      // The row shows who acted. The API sends no avatar (not in the PRD, no backend ask): someone
+      // not cached yet gets the default avatar from their handle and name (never overwriting one).
       const known = new Set(s.members.map((m) => m.id));
       const actors = d.notifications
         .filter((n) => n.actorHandle && !known.has(n.actorHandle))

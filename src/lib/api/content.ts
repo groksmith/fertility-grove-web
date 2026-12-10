@@ -28,6 +28,8 @@ export interface PostSummaryDto {
   allowSharingOutside: boolean;
   showToVisitors: boolean;
   status: string;
+  /** Set on the author's own removed post: the moderator's decision to appeal. */
+  removalActionId?: string | null;
   authorDisplayName: string | null;
   authorHandle: string | null;
   authorTreeLevel: string;
@@ -131,6 +133,7 @@ export function toPost(p: PostSummaryDto): Post {
     saved: p.isSaved,
     edited: p.isEdited || undefined,
     status: contentStatus(p.status),
+    removalActionId: p.removalActionId ?? undefined,
     commentCount: p.commentCount,
   };
 }

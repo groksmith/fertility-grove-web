@@ -1,9 +1,10 @@
-/* The partner endpoints (PRD §7). The link itself is the API's; the family space it opens is still
-   local (TODO(api): no family-space endpoints yet). */
+/* The partner endpoints (PRD §7): invites, linking and unlinking. The family space the link opens
+   is the family feature's. */
 
 import { loadSession } from "@/features/auth";
+import { refresh } from "@/lib/api/query-client";
 import { attempt, crisisOf, fail, failure, ok, type Result } from "@/lib/api/result";
-import { demoResult, get, isDemo, set, uid } from "@/lib/mock-server";
+import { demoResult, get, isDemo, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { checks, MSG, normalizeEmail } from "@/lib/rules/validation";
 import { partnerApi } from "./api";
@@ -75,7 +76,8 @@ export const partnerService = {
     if (r.ok) await loadSession();
     return r;
   },
-  /** DELETE /profile/me/partner. The family space (local until its API lands) closes too. */
+  /** DELETE /profile/me/partner. The API ends the sharing and keeps the family notes as Past
+      family notes; the family space is re-read. */
   async unlink() {
     if (isDemo()) return demoResult(demo.unlink());
     const r = await attempt(() => partnerApi.unlink());
@@ -86,19 +88,10 @@ export const partnerService = {
     set((s) => ({
       ...s,
       partner: { linked: false, firstName: "", showsBadge: false },
-      family: {
-        items: s.family.items.filter((i) => i.owner === "me" && i.kind !== "note").map((i) => i),
-        notes: s.family.notes.map((n) => ({ ...n, past: true })),
-        activity: [
-          {
-            id: uid("a"),
-            text: "You unlinked from your partner. Sharing has ended.",
-            minutesAgo: 0,
-          },
-          ...s.family.activity,
-        ],
-      },
+      family: { items: [], notes: s.family.notes.filter((n) => n.past), activity: [] },
     }));
+    // The family feature's queries (its keys start with "family").
+    void refresh(["family"]);
     await loadSession();
     return r;
   },

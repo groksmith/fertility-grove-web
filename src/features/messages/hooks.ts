@@ -139,6 +139,8 @@ export function useConversations(
             displayName: c.otherMemberDisplayName,
             avatarCode: c.otherMemberAvatarCode,
             treeLevel: c.otherMemberTreeLevel,
+            // Only the team badge rides on the list; other badges stay as the profile said.
+            ...(c.otherMemberTeamBadge ? { badge: "team" } : {}),
           })),
         ),
       };

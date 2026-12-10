@@ -78,7 +78,7 @@ export const demo = {
     }));
   },
 
-  /** Appeal a moderator's removal (PRD §19). TODO(api): no posts API yet. */
+  /** Appeal a moderator's removal (PRD §19), offline: the demo has no API. */
   appeal(id: string) {
     set((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? { ...p, appealed: true } : p)) }));
   },

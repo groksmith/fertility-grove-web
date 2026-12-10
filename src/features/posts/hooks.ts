@@ -140,6 +140,7 @@ export function useMyContent() {
         myVote: 0,
         edited: r.isEdited || undefined,
         status: contentStatus(r.status),
+        removalActionId: r.removalActionId ?? undefined,
       }));
       // A reply's post may not be cached: a stub carries its title and group for the row.
       const stubs: Post[] = d.replies
@@ -173,5 +174,22 @@ export function useSaved() {
     queryKey: postKeys.saved,
     fetchPage: postsApi.saved,
     apply: (s, d) => withPosts(s, d.posts),
+  });
+}
+
+/** GET /moderation-actions/{id} for one removed post or reply on the Dashboard: whether it was
+    appealed already and whether it still can be (14 days, PRD §19). Removed rows are few. */
+export function useRemovalAction(actionId: string | undefined) {
+  return useCachedQuery({
+    queryKey: ["moderation-action", actionId],
+    queryFn: () => postsApi.moderationAction(actionId ?? ""),
+    apply: (s, d) => {
+      const mark = <T extends Post | Comment>(x: T): T =>
+        x.removalActionId === d.actionId
+          ? { ...x, appealed: !!d.appeal || x.appealed, canAppeal: d.canAppeal }
+          : x;
+      return { ...s, posts: s.posts.map(mark), comments: s.comments.map(mark) };
+    },
+    enabled: !!actionId,
   });
 }

@@ -71,8 +71,8 @@ export interface MyInvite {
   url: string;
 }
 
-/** GET /api/v1/invites/mine. Behind the onboarding gate, so it is null until
-    onboarding is complete. TODO(api): the backend exists; call it. */
+/** The member's invite link, from GET /invites/mine (loaded with the session). Behind the
+    onboarding gate, so it is null until onboarding is complete. */
 export function myInvite(s: State, origin: string): MyInvite | null {
   if (s.step < 9 || !s.me.inviteCode) return null;
   // The backend builds {site}/join/{code} today.
@@ -88,8 +88,8 @@ export function inviteLink(invite: MyInvite, origin: string) {
   return `${origin}/invite/${encodeURIComponent(invite.code)}`;
 }
 
-/** Who an invite code belongs to, for the invite page. TODO(api): the backend
-    resolves invite codes; this mock only knows the signed-in member's own. */
+/** Who an invite code belongs to, for the invite page. Only the signed-in member's own code is
+    known: the API doesn't say whose a code is (not in the PRD, so no backend ask). */
 export function inviteOwner(s: State, code: string): Member | undefined {
   if (s.me.inviteCode && s.me.inviteCode === code) return meAsMember(s);
   return undefined;

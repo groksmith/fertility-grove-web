@@ -5,7 +5,7 @@
    and during onboarding it stands alone as a reading page. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AppShell } from "@/components/common/AppShell";
 import { ReadingFrame } from "@/components/common/AuthFrame";
@@ -14,35 +14,15 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
-import { contactSupportSchema } from "@/features/support";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  contactSupportSchema,
+  GUIDELINES_SUMMARY,
+  helpAnswers,
+  useGuidelines,
+  useHelp,
+} from "@/features/support";
 import { useHydrated, useStore } from "@/lib/mock-server";
-
-const FAQ = [
-  {
-    q: "How do I get an invite?",
-    a: "Fertility Grove is invite-only during the beta. Any member can share their personal invite link from their profile, and some clinics share links with their patients. If you don't know a member, leave your email on the sign-up page and we'll write when sign-ups open.",
-  },
-  {
-    q: "Do people see my real name?",
-    a: "Not unless you choose to. You post under a handle by default. If you switch to your real name, others see your first name and last initial, like “Annie M.” Your age range, ZIP code and gender are never shown to anyone.",
-  },
-  {
-    q: "Who can see my diagnosis and treatment?",
-    a: "Only you, unless you turn on “Show my diagnosis, stage and path” in Settings. We use your answers to match you with groups and people, and we never sell health data or use ad trackers.",
-  },
-  {
-    q: "Can my partner join?",
-    a: "Yes. Invite them from your profile or the last onboarding screen. They get their own private account, and you can share appointment lists, notes and saved articles in your family space. Neither of you ever sees the other's posts or messages.",
-  },
-  {
-    q: "What are Grove Guide credits?",
-    a: "The Grove Guide answers questions from our clinician-reviewed library. Each answer uses credits. You get free credits every month on the day you signed up, and you can buy a pack if you run out. Crisis replies never cost anything.",
-  },
-  {
-    q: "How do I delete my account?",
-    a: "Go to Settings, then Delete my account. You have 14 days to change your mind by signing back in. After that your data is removed and your handle is retired. You can download all your data first.",
-  },
-];
 
 const LEDE =
   "Short answers to the questions people ask most, and a way to reach a real person on our team.";
@@ -81,6 +61,23 @@ function HelpBody({ email: known = "" }: { email?: string }) {
     shouldFocusError: false,
   });
   const [sent, setSent] = useState(false);
+  const help = useHelp();
+  const faq = helpAnswers(help.data);
+  const guidelines = useGuidelines();
+  // The page renders after hydration, too late for the browser's own jump to #guidelines (the
+  // group page's link): go there once the content above it has settled.
+  const settled = !help.isPending && !guidelines.isPending;
+  useEffect(() => {
+    if (settled && window.location.hash === "#guidelines") {
+      document.getElementById("guidelines")?.scrollIntoView();
+    }
+  }, [settled]);
+  const g = guidelines.data;
+  const rules = (g?.rules ?? []).filter((r) => r.label);
+  const text = (g?.text ?? "")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 
   return (
     <>
@@ -91,7 +88,7 @@ function HelpBody({ email: known = "" }: { email?: string }) {
           Common questions
         </h2>
         <div className="mt-5 space-y-2">
-          {FAQ.map((f) => (
+          {faq.map((f) => (
             <details
               key={f.q}
               className="group rounded-[20px] border border-line bg-panel px-5 py-4 open:pb-5"
@@ -109,6 +106,42 @@ function HelpBody({ email: known = "" }: { email?: string }) {
             </details>
           ))}
         </div>
+      </section>
+
+      <section id="guidelines" aria-labelledby="guidelines-h" className="mt-14 scroll-mt-24">
+        <h2 id="guidelines-h" className="text-[24px] font-semibold text-ink">
+          Community guidelines
+        </h2>
+        <Panel className="mt-5 p-5 sm:p-7">
+          {guidelines.isPending ? (
+            <div className="space-y-2.5" aria-busy="true">
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          ) : (
+            <>
+              {(text.length ? text : [GUIDELINES_SUMMARY]).map((p) => (
+                <p key={p} className="mb-3 max-w-[64ch] text-[15px] leading-relaxed text-ink-soft">
+                  {p}
+                </p>
+              ))}
+              {rules.length > 0 && (
+                <ul className="mt-4 space-y-2 text-[15px] leading-relaxed text-ink">
+                  {rules.map((r) => (
+                    <li key={r.code} className="flex gap-2.5">
+                      <span
+                        aria-hidden
+                        className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                      />
+                      {r.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </Panel>
       </section>
 
       <section aria-labelledby="contact-h" className="mt-14">

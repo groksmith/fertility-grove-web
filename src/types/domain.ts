@@ -143,6 +143,10 @@ export interface Comment {
   status: ContentStatus;
   /** The author appealed a moderator's removal (PRD §19). */
   appealed?: boolean;
+  /** The moderator's decision behind a removal: what an appeal is filed against. */
+  removalActionId?: string;
+  /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
+  canAppeal?: boolean;
 }
 
 export interface Post {
@@ -165,6 +169,10 @@ export interface Post {
   /** Crisis words waiting in the Priority queue: never shown to guests. */
   crisisPending?: boolean;
   appealed?: boolean;
+  /** The moderator's decision behind a removal: what an appeal is filed against. */
+  removalActionId?: string;
+  /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
+  canAppeal?: boolean;
   minutesAgo: number;
   up: number;
   down: number;
@@ -310,6 +318,12 @@ export interface GuideTurn {
   cost: number;
   rating?: "helpful" | "not-helpful";
   ratingReason?: string;
+  /** The answer is still arriving (streamed): no cost, rating or label yet. */
+  streaming?: boolean;
+  /** The AI label the API sends with the answer. */
+  label?: string;
+  /** The linked groups' names, for groups not cached yet. */
+  groupNames?: Record<string, string>;
 }
 
 export interface GuideChat {
@@ -317,6 +331,8 @@ export interface GuideChat {
   title: string;
   turns: GuideTurn[];
   daysAgo: number;
+  /** Listed by the API; its turns load when it opens. */
+  remote?: boolean;
 }
 
 export interface AppointmentQuestion {
@@ -333,6 +349,8 @@ export interface AppointmentList {
   questions: AppointmentQuestion[];
   sharedWithPartner?: "view" | "edit";
   daysAgo: number;
+  /** From the API's list summaries, which carry no questions until the list opens. */
+  questionCount?: number;
 }
 
 export interface CreditPack {
@@ -345,9 +363,11 @@ export interface CreditPack {
 export interface Purchase {
   id: string;
   packId: string;
+  /** The pack's name as the API sends it (packs are set by admins). */
+  packName?: string;
   credits: number;
   price: number;
-  status: "paid" | "failed";
+  status: "paid" | "failed" | "pending";
   daysAgo: number;
 }
 
@@ -379,6 +399,10 @@ export interface FamilyItem {
   access: "view" | "edit";
   note?: string;
   daysAgo: number;
+  /** The share's own id on the API (the item's is `refId`). */
+  sharedId?: string;
+  /** The API says this member may edit the item. */
+  canEdit?: boolean;
 }
 
 export interface NoteVersion {

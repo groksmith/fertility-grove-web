@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { EmptyState, FormField, PageHeader } from "@/components/shared";
+import { EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
@@ -28,7 +28,13 @@ import {
   familyNoteSchema,
   familyService,
   familyShareSchema,
+  useFamilyActivity,
+  useFamilyNotes,
+  usePastNotes,
+  useSharedItems,
 } from "@/features/family";
+import { useAppointmentLists } from "@/features/guide";
+import { useSavedArticles } from "@/features/learn";
 import { partnerService } from "@/features/partner";
 import { timeAgo } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
@@ -57,8 +63,14 @@ const KIND: Record<FamilyItemKind, { label: string; icon: React.ElementType; cls
 function itemHref(i: FamilyItem) {
   if (i.kind === "note") return `/family/notes/${i.refId}`;
   if (i.kind === "article") return `/learn/${i.refId}`;
-  if (i.kind === "appointment-list") return `/guide/appointments/${i.refId}`;
-  return null;
+  if (i.kind === "appointment-list") {
+    // A partner's list opens through the share (it isn't among the member's own lists).
+    return i.owner === "partner" && i.sharedId
+      ? `/guide/appointments/${i.refId}?shared=${i.sharedId}`
+      : `/guide/appointments/${i.refId}`;
+  }
+  // A journey summary and a Guide answer are View only: one read-only page shows both.
+  return `/family/shared/${i.sharedId ?? i.id}`;
 }
 
 function Invite({ s }: { s: State }) {
@@ -181,7 +193,7 @@ function PastNotes({ s }: { s: State }) {
         {past.map((n) => (
           <li key={n.id}>
             <Link
-              href={`/family/notes/${n.id}`}
+              href={`/family/notes/${n.id}?past=1`}
               className="press block rounded-[10px] px-3 py-2 text-[14px] font-semibold hover:bg-raised"
             >
               {n.title}
@@ -239,15 +251,16 @@ function ShareDialog({ open, onClose, s }: { open: boolean; onClose: () => void;
       ) : (
         <form
           className="space-y-5"
-          onSubmit={form.handleSubmit(({ access, note }) => {
+          onSubmit={form.handleSubmit(async ({ access, note }) => {
             if (!chosen) return;
-            familyService.share({
+            const r = await familyService.share({
               kind: chosen.kind,
               refId: chosen.id,
               title: chosen.title,
               access: chosen.edit && access[0] === "Edit" ? "edit" : "view",
               note: note.trim() || undefined,
             });
+            if (!r.ok) return toast(r.error);
             toast(`Shared with ${s.partner.firstName}`);
             onClose();
           })}
@@ -313,12 +326,17 @@ function NoteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog open={open} onClose={onClose} title="New family note" width={620}>
       <form
         className="space-y-5"
-        onSubmit={form.handleSubmit(({ title, body }) => {
-          const r = familyService.createNote(title, body);
+        onSubmit={form.handleSubmit(async ({ title, body }) => {
+          const r = await familyService.createNote(title, body);
           if (r.ok) {
             onClose();
             router.push(`/family/notes/${r.id}`);
+            return;
           }
+          for (const [field, message] of Object.entries(r.errs)) {
+            if (field === "title" || field === "body") form.setError(field, { message });
+          }
+          if ("error" in r && r.error) toast(r.error);
         })}
       >
         <FormField
@@ -352,6 +370,14 @@ export default function FamilyPage() {
   const [newNote, setNewNote] = useState(false);
   const [unlink, setUnlink] = useState(false);
   const p = s.partner;
+  const linked = p.linked;
+  const shared = useSharedItems(linked);
+  useFamilyNotes(linked);
+  useFamilyActivity(linked);
+  usePastNotes();
+  // What the share dialog offers: the member's lists and saved articles.
+  useAppointmentLists();
+  useSavedArticles();
 
   if (!p.linked) {
     return (
@@ -401,7 +427,9 @@ export default function FamilyPage() {
           <h2 id="shared-h" className="mb-3 text-[18px] font-semibold">
             Shared between you
           </h2>
-          {items.length === 0 ? (
+          {!s.demo && shared.isPending ? (
+            <ListSkeleton count={2} />
+          ) : items.length === 0 ? (
             <EmptyState
               art="roots"
               title="Nothing shared yet."
@@ -447,9 +475,13 @@ export default function FamilyPage() {
                             <Select
                               aria-label="Access"
                               value={i.access}
-                              onChange={(e) =>
-                                familyService.setAccess(i.id, e.target.value as "view" | "edit")
-                              }
+                              onChange={async (e) => {
+                                const r = await familyService.setAccess(
+                                  i.id,
+                                  e.target.value as "view" | "edit",
+                                );
+                                if (!r.ok) toast(r.error);
+                              }}
                               className="!h-9 w-32 text-[14px]"
                             >
                               <option value="view">View only</option>
@@ -459,9 +491,9 @@ export default function FamilyPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
-                              familyService.stopSharing(i.id);
-                              toast("Stopped sharing");
+                            onClick={async () => {
+                              const r = await familyService.stopSharing(i.id);
+                              toast(r.ok ? "Stopped sharing" : r.error);
                             }}
                           >
                             Stop sharing

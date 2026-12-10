@@ -1,4 +1,18 @@
 // Barrel: named re-exports of what other layers consume.
+
+export {
+  activityText,
+  familyKeys,
+  type SharedView,
+  toSharedView,
+  useFamilyActivity,
+  useFamilyNote,
+  useFamilyNotes,
+  usePastNote,
+  usePastNotes,
+  useSharedItem,
+  useSharedItems,
+} from "./hooks";
 export {
   type FamilyInviteInput,
   type FamilyNoteInput,

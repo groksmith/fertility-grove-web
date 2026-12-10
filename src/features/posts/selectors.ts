@@ -151,13 +151,13 @@ const readable = (s: State, p: Post) =>
     person(s, p.authorId),
   );
 
-/** The groups guests can browse. TODO(api): not built yet. */
+/** The groups guests can browse (filled by `usePublicGroups`, GET /public/groups). */
 export function guestGroups(s: State) {
   return s.groups.filter((g) => groupOpenToGuests(g));
 }
 
 /** The public feed: posts guests can read, newest first, optionally from one
-    group. TODO(api): not built yet (GET, no sign-in). */
+    group (filled by `usePublicFeed`). */
 export function publicFeed(s: State, groupId?: string): PublicPost[] {
   return s.posts
     .filter((p) => readable(s, p) && (!groupId || p.groupId === groupId))
@@ -165,16 +165,14 @@ export function publicFeed(s: State, groupId?: string): PublicPost[] {
     .flatMap((p) => toPublic(s, p, true) ?? []);
 }
 
-/** A public group page, or null when the group isn't open to guests.
-    TODO(api): not built yet (GET, no sign-in). */
+/** A public group page, or null when the group isn't open to guests (`usePublicGroup`). */
 export function publicGroup(s: State, id: string) {
   const group = s.groups.find((g) => g.id === id);
   if (!group || !groupOpenToGuests(group)) return null;
   return { group, posts: publicFeed(s, id) };
 }
 
-/** A public post page, or null for "This post isn't available."
-    TODO(api): not built yet (GET, no sign-in). */
+/** A public post page, or null for "This post isn't available." (`usePublicPost`). */
 export function publicPost(s: State, id: string): PublicPost | null {
   const post = s.posts.find((p) => p.id === id);
   const state = publicPostState(

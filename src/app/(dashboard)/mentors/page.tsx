@@ -149,7 +149,8 @@ function MentorCard({ mentor, why }: { mentor: Member; why: string }) {
   );
   const m = mentor.mentor!;
   const room = m.capacity - m.activeMentees - m.waiting;
-  // TODO(api): B14. The prototype's topics and places stand in until matches send them.
+  // TODO(api): Jira FG-58 (topics). The prototype's topics, and its places (not in the PRD, no
+  // ask), stand in.
   const helps = helpsWithOf(mentor);
   const places = roomOf(mentor, m);
   return (

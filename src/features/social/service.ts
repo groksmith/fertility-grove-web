@@ -1,8 +1,9 @@
 import { loadSession } from "@/features/auth";
+import { type ReportKind, reportReasonCode } from "@/lib/api/moderation";
 import { refresh } from "@/lib/api/query-client";
 import { fail, failure, ok, type Result } from "@/lib/api/result";
-import { sampleOnly } from "@/lib/api/samples";
-import { demoResult, get, isDemo, type State, set, uid } from "@/lib/mock-server";
+import { isApiId, sampleOnly } from "@/lib/api/samples";
+import { demoResult, get, isDemo, type State, set } from "@/lib/mock-server";
 import { notice } from "@/lib/notice";
 import { MSG } from "@/lib/rules/validation";
 import type { ReportReason } from "@/types/domain";
@@ -112,24 +113,44 @@ export const socialService = {
       () => (apiId ? socialApi.notForMe("Peer", apiId) : Promise.resolve()),
     );
   },
-  /** Reports: TODO(api) — no reporting endpoint yet (moderation, M4). Kept locally. */
-  report(target: string, reason: ReportReason | "", details: string, alsoBlock?: string): Result {
+  /** POST /{posts|comments|members|conversations}/{id}/reports. Anonymous to the person reported;
+      "Also block" rides in the report, so the API blocks too. The API keeps the 20-an-hour limit. */
+  async report(
+    kind: ReportKind,
+    target: string,
+    reason: ReportReason | "",
+    details: string,
+    alsoBlock?: string,
+  ): Promise<Result> {
     if (isDemo()) return demoResult(demo.report(target, reason, details, alsoBlock));
-    const s = get();
     if (!reason) return fail("Choose a reason.");
     if (reason === "Other" && !details.trim()) return fail(MSG.reportDetails);
-    if (s.counters.reports >= 20) return fail(MSG.reportLimit);
-    set((x) => ({
-      ...x,
-      counters: { ...x.counters, reports: x.counters.reports + 1 },
-      reports: [
-        ...x.reports,
-        { id: uid("r"), target, reason, details: details.trim() || undefined, minutesAgo: 0 },
-      ],
-    }));
-    if (alsoBlock) void socialService.block(alsoBlock);
-    return ok({
-      note: reason === "Self-harm or crisis concern" ? MSG.reportCrisisThanks : MSG.reportThanks,
-    });
+    const thanks =
+      reason === "Self-harm or crisis concern" ? MSG.reportCrisisThanks : MSG.reportThanks;
+    if (kind === "profile" ? isSample(target) : !isApiId(target)) {
+      // The Fertility Grove Support conversation has no report endpoint: it is our own team.
+      if (kind === "conversation") return ok({ note: thanks });
+      return sampleOnly(kind === "profile" ? "member" : "post");
+    }
+    try {
+      const sent = await socialApi.report(kind, kind === "profile" ? handleOf(target) : target, {
+        reasonCode: reportReasonCode(reason),
+        details: details.trim() || null,
+        alsoBlock: !!alsoBlock,
+      });
+      if (alsoBlock) {
+        set((s) => ({
+          ...s,
+          blocked: Array.from(new Set([...s.blocked, alsoBlock])),
+          following: s.following.filter((x) => x !== alsoBlock),
+          followers: s.followers.filter((x) => x !== alsoBlock),
+        }));
+        await loadSession();
+        void refresh(["members"], ["matches"], ["posts", "following"], ["conversations"]);
+      }
+      return ok({ note: sent?.message || thanks });
+    } catch (error) {
+      return failure(error);
+    }
   },
 };

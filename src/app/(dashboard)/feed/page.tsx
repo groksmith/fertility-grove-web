@@ -215,7 +215,9 @@ const GAP: Record<string, { label: string; href: string }> = {
 
 function ProfileCard() {
   const s = useStore();
-  // TODO(api): GET /api/v1/profile/me. No local "hidden" flag: the server decides.
+  // Whether the card shows is the API's (GET /profile/me showProfileCompletionCard, read by the
+  // session, so "Hide for 30 days" holds on every device); the items come from the local rules,
+  // which also offer "Share your story".
   const { showProfileCompletionCard, missingProfileItems } = profileCompletion(s);
   if (!showProfileCompletionCard) return null;
   const gaps = missingProfileItems.flatMap((key) => (GAP[key] ? [{ key, ...GAP[key] }] : []));

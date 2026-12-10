@@ -1,6 +1,7 @@
 /* The posts, comments, votes and saves endpoints, and the public (guest) reads. */
 
 import type { CommentDto, GroupDto, PostListDto, PostSummaryDto } from "@/lib/api/content";
+import type { ModeratorActionDto } from "@/lib/api/moderation";
 import { PAGE_SIZE, type Paged } from "@/lib/api/query";
 import { httpClient, type Query } from "@/lib/http";
 
@@ -27,6 +28,8 @@ export interface MyReplyDto {
   body: string | null;
   score: number;
   status: string;
+  /** Set on a removed reply: the moderator's decision to appeal. */
+  removalActionId?: string | null;
   isEdited: boolean;
   createdAt: string;
 }
@@ -95,6 +98,15 @@ export const postsApi = {
   removeComment: (id: string) => httpClient.delete(`/comments/${id}`),
   voteComment: (id: string, direction: "Up" | "Down") =>
     httpClient.put(`/comments/${id}/vote`, direction),
+  /** GET /moderation-actions/{id}: the removal, and whether it was or can still be appealed. */
+  moderationAction: (actionId: string) =>
+    httpClient.get<ModeratorActionDto>(`/moderation-actions/${actionId}`),
+  /** POST /moderation-actions/{id}/appeal → 201 { appealId }. One appeal per decision, 14 days. */
+  appeal: (actionId: string, reason: string) =>
+    httpClient.post<{ appealId: string }>(`/moderation-actions/${actionId}/appeal`, {
+      actionId,
+      reason,
+    }),
 
   publicFeed: (groupId?: string, page = 1) =>
     httpClient.get<{ posts: VisitorPostDto[] } & Paged>("/public/feed", {

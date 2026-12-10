@@ -58,7 +58,7 @@ import {
   TREATMENTS,
 } from "@/config/options";
 import { authService, person } from "@/features/auth";
-import { creditTotal } from "@/features/credits";
+import { creditSettings, creditTotal, useCredits } from "@/features/credits";
 import { demoService } from "@/features/demo";
 import { mentorService } from "@/features/mentors";
 import { partnerService } from "@/features/partner";
@@ -73,7 +73,7 @@ import { socialService } from "@/features/social";
 import { plural } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
-import { formatDate, nextRefill } from "@/lib/rules/credits";
+import { formatDate } from "@/lib/rules/credits";
 import { checks, MSG } from "@/lib/rules/validation";
 import type { MessagePolicy } from "@/types/domain";
 
@@ -141,7 +141,7 @@ function Account({ s }: { s: State }) {
     });
   };
   const pwSaved = () => {
-    // TODO(api): no change-password endpoint yet (docs/backend-tasks.md B2); the form stays a prototype.
+    // TODO(api): no change-password endpoint yet (Jira FG-54); the form stays a prototype.
     pwForm.reset({ current: "", next: "", confirm: "" });
     toast("Password changed. You've been signed out on other devices.");
   };
@@ -808,6 +808,7 @@ function Mentoring({ s }: { s: State }) {
 }
 
 function Credits({ s }: { s: State }) {
+  useCredits();
   return (
     <Section
       id="credits"
@@ -816,7 +817,7 @@ function Credits({ s }: { s: State }) {
     >
       <p className="tabular text-[15px]">
         <strong className="text-[22px]">{creditTotal(s)}</strong> credits · {s.credits.free} free,{" "}
-        {s.credits.purchased} purchased · refills on {formatDate(nextRefill(s.me.signupDay))}
+        {s.credits.purchased} purchased · refills on {formatDate(creditSettings(s).refill)}
       </p>
       <LinkButton href="/credits" variant="secondary">
         Balance and purchases
@@ -941,6 +942,8 @@ function Data({ s }: { s: State }) {
 }
 
 function DeleteAccount({ s }: { s: State }) {
+  // The pop-up warns about purchased credits (PRD §4): the real balance, from GET /credits.
+  useCredits();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [posts, setPosts] = useState(true);

@@ -136,6 +136,231 @@ const ARTICLE_CARD = {
   reason: "Matched on endometriosis",
 };
 
+const MODERATOR_ACTION = {
+  actionId: "66666666-6666-4666-8666-666666666666",
+  action: "Remove",
+  guideline: "be_kind",
+  note: null,
+  contentKind: "Post",
+  contentId: POST.id,
+  suspendedUntil: null,
+  createdAt: NOW,
+  appealDeadline: "2026-12-07T12:00:00Z",
+  canAppeal: true,
+  appeal: null,
+};
+
+const GUIDELINES = {
+  text: "Fertility Grove is a safe, kind place for people going through infertility.",
+  rules: [
+    { code: "be_kind", label: "Be kind. No harassment or bullying" },
+    { code: "no_hate", label: "No hate or discrimination" },
+  ],
+  version: "2026-11-01",
+  mustAccept: false,
+};
+
+// Help answers set by admins (PRD §4).
+const HELP = {
+  crisisResources: ["Call or text 988"],
+  answers: [
+    {
+      id: "h2",
+      question: "Is Fertility Grove free?",
+      answer: "Yes, the community is free.",
+      sortOrder: 2,
+    },
+    {
+      id: "h1",
+      question: "Who runs Fertility Grove?",
+      answer: "A small team who went through infertility themselves.",
+      sortOrder: 1,
+    },
+  ],
+};
+
+// AI credits (PRD §18): deliberately not the prototype's sample values (config CREDITS).
+const CREDITS_ME = {
+  freeCredits: 9,
+  purchasedCredits: 40,
+  balance: 49,
+  nextRefillOn: "2027-01-08",
+  freeCreditsPerMonth: 30,
+  questionCost: 1,
+  appointmentListCost: 2,
+  isLow: false,
+  packs: [
+    { id: "88888888-8888-4888-8888-000000000001", name: "Seedling", credits: 10, price: 2.99 },
+    { id: "88888888-8888-4888-8888-000000000002", name: "Meadow", credits: 40, price: 7.99 },
+    { id: "88888888-8888-4888-8888-000000000003", name: "Forest", credits: 100, price: 15.99 },
+  ],
+};
+
+const PURCHASE = {
+  id: "99999999-9999-4999-8999-999999999999",
+  packName: "Meadow",
+  credits: 40,
+  amount: 7.99,
+  tax: 0.52,
+  receiptNumber: "FG-1001",
+  status: "Paid",
+  paidAt: NOW,
+};
+
+// Grove Guide (PRD §17): one saved chat and one saved appointment list.
+const GUIDE_CHAT_ID = "77777777-7777-4777-8777-000000000001";
+const GUIDE_EXCHANGE = {
+  id: "77777777-7777-4777-8777-000000000002",
+  question: "Should I have surgery before IVF?",
+  outcome: "Answered",
+  answer: "Some people have endometriosis surgery before IVF.\n\nYour doctor weighs it with you.",
+  showCrisisResources: false,
+  articles: [{ id: ARTICLE_CARD.id, title: ARTICLE_CARD.title }],
+  groups: [{ id: GROUP.id, name: GROUP.name }],
+  creditsUsed: 1,
+  rating: null,
+  ratingReason: null,
+  askedAt: NOW,
+  label: "AI, not a doctor. Check with your doctor before acting on this.",
+};
+const GUIDE_CHAT = {
+  id: GUIDE_CHAT_ID,
+  title: "Should I have surgery before IVF?",
+  createdAt: NOW,
+  exchanges: [GUIDE_EXCHANGE],
+};
+const GUIDE_STARTERS = [
+  "What does my AMH number mean?",
+  "What should I ask at my first IVF consultation?",
+];
+const APPOINTMENT_LIST = {
+  id: "77777777-7777-4777-8777-000000000010",
+  appointmentType: "TestResults",
+  appointmentTypeLabel: "Test results",
+  appointmentDate: "2027-01-14",
+  onYourMind: null,
+  isSaved: true,
+  creditsUsed: 2,
+  questions: [
+    { topic: "Results", text: "What do my numbers mean?" },
+    { topic: "Results", text: "How do they compare with last time?" },
+    { topic: "Next steps", text: "What happens next?" },
+  ],
+  label: "AI, not a doctor. Check with your doctor before acting on this.",
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+
+// Family space (PRD §7a): Annie shares her list; Sam (the partner) shares one View only.
+const PARTNER_LINKED = {
+  isLinked: true,
+  partnerFirstName: "Sam",
+  linkedAt: NOW,
+  showLinkedPartner: false,
+  invites: [],
+};
+const SHARED_MINE = {
+  id: "66666666-6666-4666-8666-000000000001",
+  kind: "AppointmentList",
+  itemId: APPOINTMENT_LIST.id,
+  title: "Test results questions",
+  access: "View",
+  note: null,
+  sharedAt: NOW,
+  updatedAt: NOW,
+  sharedByMe: true,
+  ownerFirstName: "Annie",
+  canEdit: true,
+};
+const SHARED_PARTNER = {
+  id: "66666666-6666-4666-8666-000000000002",
+  kind: "AppointmentList",
+  itemId: "66666666-6666-4666-8666-000000000020",
+  title: "Egg retrieval questions",
+  access: "View",
+  note: "For Thursday",
+  sharedAt: NOW,
+  updatedAt: NOW,
+  sharedByMe: false,
+  ownerFirstName: "Sam",
+  canEdit: false,
+};
+const SHARED_PARTNER_DETAIL = {
+  ...SHARED_PARTNER,
+  list: {
+    appointmentType: "EggRetrieval",
+    appointmentDate: "2027-01-20",
+    questions: [
+      { topic: "The day", text: "How long does retrieval take?" },
+      { topic: "After", text: "When will we hear how many eggs?" },
+    ],
+    history: [],
+  },
+  journey: null,
+  article: null,
+  guideAnswer: null,
+};
+const FAMILY_NOTE = {
+  id: "66666666-6666-4666-8666-000000000010",
+  title: "Clinic questions",
+  body: "Ask about the transfer date.",
+  createdAt: NOW,
+  createdByMe: true,
+  createdByFirstName: "Annie",
+  updatedAt: NOW,
+  history: [
+    {
+      id: "66666666-6666-4666-8666-000000000011",
+      title: "Clinic questions",
+      body: "Ask about timing.",
+      savedAt: NOW,
+      savedByMe: false,
+      savedByFirstName: "Sam",
+      restoredFromId: null,
+    },
+  ],
+};
+const FAMILY_ACTIVITY = {
+  items: [
+    {
+      id: "66666666-6666-4666-8666-000000000030",
+      action: "Shared",
+      itemKind: "AppointmentList",
+      itemId: SHARED_PARTNER.itemId,
+      itemTitle: SHARED_PARTNER.title,
+      occurredAt: NOW,
+      byMe: false,
+      byFirstName: "Sam",
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  totalCount: 1,
+  totalPages: 1,
+  hasPreviousPage: false,
+  hasNextPage: false,
+};
+
+const MEMBER_PROFILE = {
+  handle: "maya_m",
+  displayName: "@maya_m",
+  pronouns: "she/her",
+  avatarCode: null,
+  aboutMe: "Two years into this.",
+  myStory: null,
+  journeyStages: [],
+  diagnoses: [],
+  paths: [],
+  followerCount: 12,
+  followingCount: 8,
+  isFollowing: false,
+  treeLevel: "Tree",
+  isMe: false,
+  canMessage: true,
+  mentor: null,
+  showsPartnerBadge: false,
+};
+
 const empty = (key: string) => ({ [key]: [], totalCount: 0, page: 1, pageSize: 20 });
 
 /** Answers by "METHOD /path" (the path after /api/v1). Regex keys match path patterns. */
@@ -150,8 +375,64 @@ const GETS: [RegExp, unknown][] = [
       createdAt: "2026-10-08T09:00:00Z",
       mustAcceptTerms: false,
       termsVersion: "2026-11-01",
+      isSuspended: false,
     },
   ],
+  // Moderation (PRD §19): not suspended; any decision asked about is open to appeal.
+  [
+    /^\/account\/suspension$/,
+    {
+      isSuspended: false,
+      suspendedUntil: null,
+      isPermanent: false,
+      guideline: null,
+      note: null,
+      actionId: null,
+      isDeletionPending: false,
+    },
+  ],
+  [/^\/moderation-actions\/[^/]+$/, MODERATOR_ACTION],
+  [/^\/community-guidelines$/, GUIDELINES],
+  [/^\/help$/, HELP],
+  [/^\/credits$/, CREDITS_ME],
+  [/^\/credits\/purchases$/, [PURCHASE]],
+  [
+    /^\/guide\/chats$/,
+    [{ id: GUIDE_CHAT_ID, title: GUIDE_CHAT.title, createdAt: NOW, updatedAt: NOW }],
+  ],
+  [/^\/guide\/chats\/[^/]+$/, GUIDE_CHAT],
+  [/^\/guide\/starter-questions$/, GUIDE_STARTERS],
+  [
+    /^\/guide\/appointment-questions$/,
+    [
+      {
+        id: APPOINTMENT_LIST.id,
+        appointmentType: APPOINTMENT_LIST.appointmentType,
+        appointmentTypeLabel: APPOINTMENT_LIST.appointmentTypeLabel,
+        appointmentDate: APPOINTMENT_LIST.appointmentDate,
+        questionCount: APPOINTMENT_LIST.questions.length,
+        updatedAt: NOW,
+      },
+    ],
+  ],
+  [/^\/guide\/appointment-questions\/[^/]+$/, APPOINTMENT_LIST],
+  [/^\/family\/shared$/, [SHARED_MINE, SHARED_PARTNER]],
+  [/^\/family\/shared\/[^/]+$/, SHARED_PARTNER_DETAIL],
+  [
+    /^\/family\/notes$/,
+    [
+      {
+        id: FAMILY_NOTE.id,
+        title: FAMILY_NOTE.title,
+        updatedAt: NOW,
+        updatedByMe: true,
+        updatedByFirstName: "Annie",
+      },
+    ],
+  ],
+  [/^\/family\/notes\/[^/]+$/, FAMILY_NOTE],
+  [/^\/family\/past-notes$/, []],
+  [/^\/family\/activity$/, FAMILY_ACTIVITY],
   [
     /^\/auth\/sign-up-status$/,
     { isPaused: false, isInviteOnly: true, isInviteValid: false, canSignUp: false },
@@ -350,7 +631,27 @@ const GETS: [RegExp, unknown][] = [
   ],
 ];
 
-export const fixtures = { GROUP, POST, PROFILE, ARTICLE_CARD };
+export const fixtures = {
+  GROUP,
+  POST,
+  PROFILE,
+  ARTICLE_CARD,
+  MODERATOR_ACTION,
+  GUIDELINES,
+  HELP,
+  MEMBER_PROFILE,
+  CREDITS_ME,
+  PURCHASE,
+  GUIDE_CHAT,
+  GUIDE_EXCHANGE,
+  GUIDE_STARTERS,
+  APPOINTMENT_LIST,
+  PARTNER_LINKED,
+  SHARED_MINE,
+  SHARED_PARTNER,
+  SHARED_PARTNER_DETAIL,
+  FAMILY_NOTE,
+};
 
 /** Answer every API request from the fixtures. Unknown reads get 404; writes succeed with 204. */
 export async function mockApi(page: Page, overrides: Record<string, unknown> = {}) {

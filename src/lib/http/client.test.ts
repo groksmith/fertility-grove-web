@@ -92,4 +92,35 @@ describe("httpClient", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await expect(httpClient.post("/auth/logout")).resolves.toBeUndefined();
   });
+
+  it("streams server-sent events and asks for an event stream", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        const enc = new TextEncoder();
+        c.enqueue(enc.encode('event: delta\ndata: {"text":"IVF "}\n\nevent: de'));
+        c.enqueue(enc.encode('lta\ndata: {"text":"is"}\n\nevent: done\ndata: {"chatId":"c1"}\n\n'));
+        c.close();
+      },
+    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    );
+    const seen: unknown[] = [];
+    await httpClient.stream("/guide/questions/stream", { question: "q" }, (e) => seen.push(e));
+    expect((initOf(0).headers as Record<string, string>).Accept).toBe("text/event-stream");
+    expect(seen).toEqual([
+      { event: "delta", data: { text: "IVF " } },
+      { event: "delta", data: { text: "is" } },
+      { event: "done", data: { chatId: "c1" } },
+    ]);
+  });
+
+  it("throws a stream's refusal as ProblemDetails", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(402, { title: "OUT_OF_CREDITS", status: 402, detail: "You're out of credits" }),
+    );
+    const error = await httpClient.stream("/guide/questions/stream", {}, () => {}).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect((error as ApiRequestError).code).toBe("OUT_OF_CREDITS");
+  });
 });

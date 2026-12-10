@@ -37,7 +37,7 @@ verify against package.json: next 16.4, react 19.3, Cache Components on).
 7. **Route after login on the server's response**, never on profile presence or localStorage flags.
 8. **`/auth/*` calls use the bare-fetch transport**, never `httpClient` — refresh recursion, and a wrong password/code 401 would "log out" a session that doesn't exist.
 9. **If 2FA is enabled, login can answer 202 with a challenge** — check for it before reading tokens.
-10. **One in-flight refresh**; rotate refresh tokens; never log them or send them anywhere but the refresh endpoint. Changing where tokens are stored is a decision (skill §9) — raise it, and file backend asks in `docs/backend-tasks.md`; don't improvise.
+10. **One in-flight refresh**; rotate refresh tokens; never log them or send them anywhere but the refresh endpoint. Changing where tokens are stored is a decision (skill §9) — raise it, and file backend asks as Jira tasks on the FG board; don't improvise.
 11. **OAuth `state` is verified**; a mismatch is an error, never swallowed. Validate every return path with `isSafeInternalPath`.
 12. **Credential only the requests that need a backend cookie** (`credentials: "include"`); the rest stay `"omit"`.
 

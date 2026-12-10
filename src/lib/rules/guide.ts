@@ -12,6 +12,13 @@ import { detectCrisis, normalizeText } from "./crisis";
    "vendor", and "mg" finds "50mg" but not "mgmt". A plain keyword is a whole word (plurals
    included: "egg" finds "eggs", "loss" finds "losses"); a keyword ending in `*` is a stem
    ("ovulat*" finds "ovulate", "ovulation"). */
+/** What the Guide says instead of an answer when a question reads as a crisis (the API sends no
+    text then: the screens show this above the crisis resources). */
+export const CRISIS_REPLY = [
+  "I'm really glad you told me. You don't have to carry this by yourself.",
+  "If you're thinking about ending your life or hurting yourself, please reach out now. The people at 988 are there for exactly this, any time of day.",
+] as const;
+
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const patterns = new Map<string, RegExp>();
 function keyword(word: string) {
@@ -127,10 +134,7 @@ export function askGuide(question: string, profileDiagnoses: string[]): GuideTur
         ...base,
         kind,
         cost: 0,
-        answer: [
-          "I'm really glad you told me. You don't have to carry this by yourself.",
-          "If you're thinking about ending your life or hurting yourself, please reach out now. The people at 988 are there for exactly this, any time of day.",
-        ],
+        answer: [...CRISIS_REPLY],
       };
     case "emergency":
       return {

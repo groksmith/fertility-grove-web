@@ -1,7 +1,10 @@
 /* The API's enum values ↔ the words the screens use (the PRD's own). One place, both directions. */
 
+import type { APPOINTMENT_TYPES } from "@/config/options";
 import type {
   ContentStatus,
+  FamilyItemKind,
+  GuideReplyKind,
   MessagePolicy,
   PostType,
   Source,
@@ -121,3 +124,62 @@ export function daysUntil(iso: string | null | undefined, now = Date.now()): num
   if (Number.isNaN(t)) return 0;
   return Math.max(0, Math.ceil((t - now) / 86_400_000));
 }
+
+/* Grove Guide (api-handoff "Grove Guide"). */
+
+const APPOINTMENT: Record<string, (typeof APPOINTMENT_TYPES)[number]> = {
+  FirstConsultation: "First consultation",
+  FollowUp: "Follow-up",
+  TestResults: "Test results",
+  MonitoringScan: "Monitoring scan",
+  EggRetrieval: "Egg retrieval",
+  EmbryoTransfer: "Embryo transfer",
+  SecondOpinion: "Second opinion",
+  Other: "Other",
+};
+const APPOINTMENT_CODE: Record<string, string> = invert(APPOINTMENT);
+export const appointmentType = (v: string | null | undefined): string =>
+  APPOINTMENT[v ?? ""] ?? v ?? "Other";
+export const apiAppointmentType = (label: string): string => APPOINTMENT_CODE[label] ?? "Other";
+
+const OUTCOME: Record<string, GuideReplyKind> = {
+  Answered: "answer",
+  NotCovered: "no-coverage",
+  Diagnosis: "diagnosis",
+  Medication: "dosing",
+  Emergency: "emergency",
+  EmotionalSupport: "emotional",
+  OffTopic: "off-topic",
+  Crisis: "crisis",
+};
+export const guideReplyKind = (outcome: string | null | undefined): GuideReplyKind =>
+  OUTCOME[outcome ?? ""] ?? "answer";
+
+/* Family space (swagger only; the value lists are in Jira FG-63). Matching ignores case and
+   separators, so "AppointmentList", "appointment_list" and "appointment-list" all read alike. */
+
+const squash = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[^a-z]/g, "");
+const FAMILY_KIND: Record<string, FamilyItemKind> = {
+  appointmentlist: "appointment-list",
+  appointmentquestionlist: "appointment-list",
+  journeysummary: "journey-summary",
+  journey: "journey-summary",
+  article: "article",
+  savedarticle: "article",
+  guideanswer: "guide-answer",
+  note: "note",
+  familynote: "note",
+};
+export const familyKind = (v: string | null | undefined): FamilyItemKind | undefined =>
+  FAMILY_KIND[squash(v)];
+const API_FAMILY_KIND: Record<FamilyItemKind, string> = {
+  "appointment-list": "AppointmentList",
+  "journey-summary": "JourneySummary",
+  article: "Article",
+  "guide-answer": "GuideAnswer",
+  note: "Note",
+};
+export const apiFamilyKind = (k: FamilyItemKind) => API_FAMILY_KIND[k];
+export const familyAccess = (v: string | null | undefined): "view" | "edit" =>
+  squash(v) === "edit" ? "edit" : "view";
+export const apiFamilyAccess = (a: "view" | "edit") => (a === "edit" ? "Edit" : "View");

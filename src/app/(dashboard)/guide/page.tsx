@@ -5,7 +5,7 @@
    the conversation on the right, the question box always in reach. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BookOpen, CalendarCheck, Plus, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { BookOpen, CalendarCheck, Plus, ThumbsDown, ThumbsUp, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -17,19 +17,24 @@ import { CrisisCard, FormField, PageHeader } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { CREDITS } from "@/config/options";
-import { creditTotal } from "@/features/credits";
+import { creditSettings, creditsLow, creditTotal, useCredits } from "@/features/credits";
+import { familyService, useSharedItems } from "@/features/family";
+import { useGroups } from "@/features/groups";
 import {
   GUIDE_STARTERS,
   guideQuestionSchema,
   guideRatingSchema,
   guideService,
+  useGuideChat,
+  useGuideChats,
+  useStarterQuestions,
 } from "@/features/guide";
 import { plural } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
-import { formatDate, nextRefill } from "@/lib/rules/credits";
+import { formatDate } from "@/lib/rules/credits";
 import type { GuideTurn } from "@/types/domain";
 
 const AI_LABEL = "AI, not a doctor. Check with your doctor before acting on this.";
@@ -41,13 +46,50 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
     resolver: zodResolver(guideRatingSchema),
     defaultValues: { reason: "" },
   });
+  const rate = async (rating: "helpful" | "not-helpful", reason?: string) => {
+    const r = await guideService.rate(chatId, turn.id, rating, reason);
+    if (!r.ok) toast(r.error);
+  };
+  // PRD §7a: a member can share single Guide answers with their partner, View only. A crisis
+  // reply stays private (PRD §17).
+  const partner = useStore((s) => s.partner);
+  const shared = useStore((s) =>
+    s.family.items.some((i) => i.kind === "guide-answer" && i.refId === turn.id),
+  );
+  const [shareOpen, setShareOpen] = useState(false);
+  const share = async () => {
+    const r = await familyService.share({
+      kind: "guide-answer",
+      refId: turn.id,
+      title: turn.question,
+      access: "view",
+    });
+    if (!r.ok) return toast(r.error);
+    setShareOpen(false);
+    toast(`Shared with ${partner.firstName}`);
+  };
   return (
     <li className="rise space-y-3">
       <div className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-[5px] bg-accent px-4 py-3 text-[15px] leading-relaxed text-white">
         {turn.question}
       </div>
       <div className="max-w-[92%] rounded-[20px] rounded-bl-[5px] bg-blue-tint px-5 py-4">
-        {turn.kind === "crisis" ? (
+        {turn.streaming ? (
+          turn.answer.length ? (
+            <div className="space-y-2.5">
+              {turn.answer.map((p, i) => (
+                <p key={i} className="text-[15px] leading-relaxed text-ink">
+                  {p}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2.5" aria-busy="true">
+              <Skeleton className="h-4 w-4/5 bg-white" />
+              <Skeleton className="h-4 w-3/5 bg-white" />
+            </div>
+          )
+        ) : turn.kind === "crisis" ? (
           <div className="space-y-3">
             {turn.answer.map((p) => (
               <p key={p} className="text-[15px] leading-relaxed text-ink">
@@ -89,13 +131,14 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
                 <ul className="mt-1.5 flex flex-wrap gap-2">
                   {turn.groups.slice(0, 2).map((id) => {
                     const g = groups.find((x) => x.id === id);
-                    return g ? (
+                    const name = g?.name ?? turn.groupNames?.[id];
+                    return name ? (
                       <li key={id}>
                         <Link
                           href={`/groups/${id}`}
-                          className="press inline-flex h-9 items-center gap-2 rounded-full bg-white pr-3.5 pl-1 text-[14px] font-semibold text-ink"
+                          className={`press inline-flex h-9 items-center gap-2 rounded-full bg-white pr-3.5 text-[14px] font-semibold text-ink ${g ? "pl-1" : "pl-3.5"}`}
                         >
-                          <GroupCover group={g} size={28} className="rounded-full" /> {g.name}
+                          {g && <GroupCover group={g} size={28} className="rounded-full" />} {name}
                         </Link>
                       </li>
                     ) : null;
@@ -103,17 +146,29 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
                 </ul>
               </div>
             )}
-            <p className="mt-4 text-[13px] font-semibold text-blue-ink">{AI_LABEL}</p>
+            <p className="mt-4 text-[13px] font-semibold text-blue-ink">{turn.label ?? AI_LABEL}</p>
           </>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 pl-1 text-[13px] text-muted">
+      <div
+        className="flex flex-wrap items-center gap-2 pl-1 text-[13px] text-muted"
+        hidden={turn.streaming}
+      >
         {turn.kind !== "crisis" && (
           <span className="tabular">
             {turn.cost} credit used · {balance} left
           </span>
         )}
         <span className="flex-1" />
+        {turn.kind !== "crisis" && !shared && (
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 font-semibold text-ink-soft hover:text-ink"
+          >
+            <Users size={14} /> Share with partner
+          </button>
+        )}
         {turn.rating ? (
           <span>
             {turn.rating === "helpful" ? "You found this helpful" : "Thanks, that helps us improve"}
@@ -122,7 +177,7 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
           <>
             <button
               type="button"
-              onClick={() => guideService.rate(chatId, turn.id, "helpful")}
+              onClick={() => rate("helpful")}
               className="press inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 font-semibold text-ink-soft hover:text-ink"
             >
               <ThumbsUp size={14} /> Helpful
@@ -137,11 +192,34 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
           </>
         )}
       </div>
+      <Dialog open={shareOpen} onClose={() => setShareOpen(false)} title="Share with your partner">
+        {partner.linked ? (
+          <div>
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Share this answer with {partner.firstName}? They can read it in your family space.
+              They can't see the rest of this chat.
+            </p>
+            <Button className="mt-5" onClick={() => void share()}>
+              Share
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Once your partner joins with their own private account, you can share Grove Guide
+              answers with them in your family space.
+            </p>
+            <LinkButton href="/family" className="mt-5">
+              Invite your partner
+            </LinkButton>
+          </div>
+        )}
+      </Dialog>
       <Dialog open={reasonOpen} onClose={() => setReasonOpen(false)} title="What was missing?">
         <form
           onSubmit={form.handleSubmit(({ reason }) => {
-            guideService.rate(chatId, turn.id, "not-helpful", reason.trim() || undefined);
             setReasonOpen(false);
+            void rate("not-helpful", reason.trim() || undefined);
           })}
           className="space-y-4"
         >
@@ -167,9 +245,21 @@ function GuideScreen() {
   const s = useStore();
   const params = useSearchParams();
   const router = useRouter();
-  const [chatId, setChatId] = useState<string | null>(
-    s.guideChats.find((c) => c.turns.length)?.id ?? null,
-  );
+  useCredits();
+  useGroups();
+  useGuideChats();
+  useSharedItems(s.partner.linked);
+  const apiStarters = useStarterQuestions().data;
+  // The most recent chat until the member picks one (or "New chat", which picks none).
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const chats = s.guideChats.filter((c) => c.turns.length || c.remote);
+  const chatId = picked === undefined ? (chats[0]?.id ?? null) : picked;
+  const setChatId = (id: string | null) => setPicked(id);
+  const chatQuery = useGuideChat(chatId);
+  const [asking, setAsking] = useState(false);
+  const abort = useRef<AbortController | null>(null);
+  // Leaving the Guide cancels an answer still being written (nothing is charged).
+  useEffect(() => () => abort.current?.abort(), []);
   const form = useForm({
     resolver: zodResolver(guideQuestionSchema),
     defaultValues: { question: params.get("q") ?? "" },
@@ -181,28 +271,46 @@ function GuideScreen() {
   const end = useRef<HTMLDivElement>(null);
 
   const balance = creditTotal(s);
-  const refill = formatDate(nextRefill(s.me.signupDay));
+  const settings = creditSettings(s);
+  const refill = formatDate(settings.refill);
   const chat = s.guideChats.find((c) => c.id === chatId);
-  const chats = s.guideChats.filter((c) => c.turns.length);
+  const loadingChat = !s.demo && !!chat?.remote && !chat.turns.length && chatQuery.isPending;
   const consent = s.me.healthConsent;
-  const starterKey = consent ? s.me.diagnoses.find((d) => GUIDE_STARTERS[d]) : undefined;
-  const starters = GUIDE_STARTERS[starterKey ?? "default"] ?? GUIDE_STARTERS.default;
+  // The API's starter questions; the prototype's while it has none (samples while empty).
+  const fromApi = !!apiStarters?.length;
+  const starterKey =
+    !fromApi && consent ? s.me.diagnoses.find((d) => GUIDE_STARTERS[d]) : undefined;
+  const starters = fromApi
+    ? apiStarters
+    : (GUIDE_STARTERS[starterKey ?? "default"] ?? GUIDE_STARTERS.default);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the turn count is the trigger, not an input: scroll to the newest turn each time one is added
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [chat?.turns.length]);
 
-  const ask = (text: string) => {
-    const r = guideService.ask(chatId, text);
+  const ask = async (text: string) => {
+    if (asking || !text.trim()) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setAsking(true);
+    form.reset({ question: "" });
+    const r = await guideService.ask(chatId, text, {
+      signal: controller.signal,
+      onChat: (id) => setChatId(id),
+    });
+    if (controller.signal.aborted) return;
+    setAsking(false);
     if (!r.ok) {
+      // The question goes back in the box, unless the member has started another.
+      if (!form.getValues("question")) form.setValue("question", text);
       if (r.code === "credits") setOutOfCredits(true);
-      else toast(r.error);
+      else if (r.error) toast(r.error);
+      setChatId(chatId);
       return;
     }
     setOutOfCredits(false);
     setChatId(r.id ?? null);
-    form.reset({ question: "" });
     if (params.get("q")) router.replace("/guide");
   };
 
@@ -251,8 +359,9 @@ function GuideScreen() {
                     <button
                       type="button"
                       aria-label={`Delete chat ${c.title}`}
-                      onClick={() => {
-                        guideService.deleteChat(c.id);
+                      onClick={async () => {
+                        const r = await guideService.deleteChat(c.id);
+                        if (!r.ok) return toast(r.error);
                         if (c.id === chatId) setChatId(null);
                         toast("Chat deleted");
                       }}
@@ -265,7 +374,8 @@ function GuideScreen() {
               </ul>
             ) : (
               <p className="px-2 pt-3 pb-1 text-[13px] text-muted">
-                Your chats stay private. Nobody else, including your partner, sees them.
+                Your chats stay private. Nobody else, including your partner, sees them unless you
+                share an answer.
               </p>
             )}
             {chats.length > 0 && (
@@ -282,7 +392,12 @@ function GuideScreen() {
 
         <Panel className="order-1 flex min-h-[560px] flex-col lg:order-2">
           <div className="flex-1 p-5 sm:p-7">
-            {chat?.turns.length ? (
+            {loadingChat ? (
+              <div className="space-y-4" aria-busy="true">
+                <Skeleton className="ml-auto h-12 w-1/2" />
+                <Skeleton className="h-28 w-4/5" />
+              </div>
+            ) : chat?.turns.length ? (
               <ul className="space-y-8" aria-live="polite">
                 {chat.turns.map((t) => (
                   <Turn key={t.id} chatId={chat.id} turn={t} balance={balance} />
@@ -321,7 +436,7 @@ function GuideScreen() {
             className="rounded-b-[20px] bg-raised p-4 sm:p-5"
             onSubmit={form.handleSubmit(({ question }) => ask(question))}
           >
-            {outOfCredits && (
+            {outOfCredits ? (
               <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> Free
@@ -331,6 +446,21 @@ function GuideScreen() {
                   Buy credits
                 </LinkButton>
               </div>
+            ) : (
+              creditsLow(s) && (
+                // PRD §18's low-balance warning; the words wait on the PO (po-questions Q2).
+                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
+                  <span className="flex-1">
+                    <strong className="font-semibold">
+                      You have {plural(balance, "Grove Guide credit")} left.
+                    </strong>{" "}
+                    Free credits refill on {refill}.
+                  </span>
+                  <LinkButton href="/credits" size="sm">
+                    Buy credits
+                  </LinkButton>
+                </div>
+              )
             )}
             <FormField
               form={form}
@@ -343,14 +473,15 @@ function GuideScreen() {
               rows={3}
               placeholder="e.g. What should I ask about an endometrioma?"
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(form.getValues("question"));
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+                  void ask(form.getValues("question"));
               }}
             />
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p className="tabular flex-1 text-[14px] text-ink-soft">
-                This question uses {CREDITS.questionCost} credit. You have {balance} left.
+                This question uses {settings.questionCost} credit. You have {balance} left.
               </p>
-              <Button type="submit" disabled={!q.trim()}>
+              <Button type="submit" disabled={!q.trim() || asking}>
                 Ask
               </Button>
             </div>
@@ -383,10 +514,11 @@ function GuideScreen() {
         <div className="flex gap-2">
           <Button
             variant="danger"
-            onClick={() => {
-              guideService.deleteAll();
-              setChatId(null);
+            onClick={async () => {
+              const r = await guideService.deleteAll();
               setConfirmAll(false);
+              if (!r.ok) return toast(r.error);
+              setChatId(null);
               toast("All chats deleted");
             }}
           >

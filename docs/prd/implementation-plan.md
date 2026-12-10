@@ -1,7 +1,7 @@
 # Fertility Grove MVP — Backend Implementation Plan
 
 **Status:** living document. Update it when a milestone finishes or a decision lands.
-**Last updated:** 2026-11-12
+**Last updated:** 2026-11-27
 **Sources:** `docs/prd.md` (v1.1), `docs/event-storming/fertility-grove-mvp-2026-11-03.md`, the code on `dev`.
 
 This plan covers the backend API only. Screens, copy and design come from the PRD and the frontend.
@@ -21,14 +21,14 @@ Built on `dev` (7 commits after the docs):
 | Password rules (8–64, leaked-password check), reset, lockout (5 in 15 min) | FG-AUTH-03 | Done |
 | Per-device sessions, Keep me signed in, sign out of all devices | FG-AUTH-01, 03 | Done |
 | Per-address email limits | FG-AUTH-03 | Done |
-| Beta invite links, pause sign-ups, waitlist | FG-AUTH-05 | Done, except admin endpoints (blocked by D1) |
+| Beta invite links, pause sign-ups, waitlist | FG-AUTH-05 | Done, admin endpoints included (M1) |
 | Email outbox, scheduled jobs, advisory locks | — | Existed before |
 
 Still open inside the Auth area:
 
 | Gap | PRD | Lands in |
 |---|---|---|
-| Admin endpoints for invites, pause, reopen, invite-only | §20 | M1 |
+| Admin endpoints for invites, pause, reopen, invite-only | §20 | Done (M1) |
 | "New sign-in" email on a new device | §15, §15a | M9 |
 | Re-accept changed Terms at next sign-in | §4 | M9 |
 | Google sign-in | FG-AUTH-02 (Should) | M9 |
@@ -43,7 +43,7 @@ These are product or vendor calls, not engineering ones. Each names the mileston
 
 | # | Decision | Owner | Blocks | Recommendation |
 |---|---|---|---|---|
-| D1 | **Admin model.** PRD: moderator and admin are roles on a member account, same sign-in (§2, §20). Code: separate `AdminUser` aggregate and admin JWT scheme. Also whether the admin panel needs a second sign-in step (§25 accepted risk, open question in §27) | Lauren + backend lead | M1, and so every admin and moderation feature | Roles on `Account` as the PRD says, plus an authenticator code for staff roles only. Retire `AdminUser` |
+| D1 | **Admin model.** **Decided 2026-11-27:** roles on `Account` (`StaffRole`: Moderator, Admin), same sign-in, no second step (PRD §20 as written). `AdminUser`, its seeder and the admin JWT scheme are retired. An authenticator code for staff stays open (§25 accepted risk, §27) | Lauren + backend lead | — | Done |
 | D2 | **Vendors.** AI model provider (with written no-retention, no-training), automatic self-harm detector, text message service, privacy-safe analytics, virus scanner, photo storage | Lauren + tech | M4 (detector, SMS), M2 (virus scan, storage), M8 (AI) | Choose detector and SMS first; they gate the safety milestone |
 | D3 | **AI credit values.** Free allowance, cost per question and per appointment list, pack sizes and prices (§18) | Lauren | M8 | Proposal in the PRD review notes: 20 free, 1 per question, 3 per list, packs 25/60/150 |
 | D4 | **Partner sharing scope.** Family space goes beyond the approved scope sheet (§27) | Lauren | M10 | Confirm before M10 starts |
@@ -82,7 +82,7 @@ needs it.
 Ordered by dependency and by launch risk. Each milestone ends with every PRD acceptance criterion
 for its IDs passing as an integration test.
 
-### M1 — Admin foundation (size M) — blocked by D1
+### M1 — Admin foundation (size M)
 
 | PRD IDs | Scope |
 |---|---|
@@ -90,6 +90,22 @@ for its IDs passing as an integration test.
 
 Done when: an admin can pause sign-ups and create a clinic link over HTTP; every admin write is in
 the audit log; §20 criteria 6, 7, 12, 13 pass.
+
+**Status (2026-11-27):** built. `StaffRole` on `Account`, two policies (`StaffPolicies.Admin`,
+`.Moderator`) that read the role from the database per request, `api/admin/v1` under
+`AdminControllerBase` / `ModeratorControllerBase`, and the first admin from
+`Staff:BootstrapAdminEmails`. Audit log: written from the change tracker for every admin write,
+append-only at the database (trigger), 2-year retention in `RetentionCleanupJob`, read at
+`GET audit-log`. Areas over HTTP: Members (read-only, moderators too), Roles and badges (staff
+role, Founding mentor badge, remove mentor badge), Invites, Groups (communities edit, groups
+create/edit/status/reading links), Learn (list, edit, status, review list), Lists (every
+`ListOption` list, plus the anonymous "Other" diagnoses list), Limits (`PlatformLimits` replaces
+the `ContentLimits` / `EmailLimits` configuration), Mentoring feedback. §20 criteria 1, 2, 3, 6, 7,
+10, 11 (endpoint), 12, 13 and 15 pass as integration tests.
+
+Not in M1 and still open: Overview (14), Email templates and the editable guidelines, disclaimer
+and Help texts (part of 8, 9), verified clinician badge (4, 5), Gamification and AI credits
+settings, suspend/restore (M4), report reasons (M4), community cover image (10).
 
 ### M2 — Member profile and onboarding (size L)
 
@@ -280,7 +296,7 @@ FG-PART-02/03 (family space) still wait on D4.
 ## 5. Suggested order and parallel tracks
 
 ```text
-Now ─► D1 decided ─► M1 Admin ─────────────► M4 Safety ─────────► M6 Mentoring + Messaging
+Now ─► D1 decided ✓ ─► M1 Admin ✓ ─────────────► M4 Safety ─────────► M6 Mentoring + Messaging
   │                                      ▲                            │
   └─► M2 Profile + Onboarding ─► M3 Community ─► M5 Recognition + Matching
                                                                        │
@@ -329,7 +345,7 @@ marked Should or Could can follow within weeks of launch (§27a).
 
 | # | Hot spot | Status |
 |---|---|---|
-| H1 | Admin model conflict | Open — D1 |
+| H1 | Admin model conflict | Closed — D1 decided 2026-11-27: roles on `Account` |
 | H2 | Domain-event mechanism | Done in-process; durable outbox for post-commit reactions in M4 |
 | H3 | Shared away state | M4 |
 | H4 | Crisis check across contexts | Interface in M3, pipeline in M4 |

@@ -12,6 +12,7 @@ import type {
   Comment,
   CommunityId,
   Conversation,
+  CreditPack,
   FamilyActivity,
   FamilyItem,
   FamilyNote,
@@ -171,7 +172,19 @@ export interface State {
   guideChats: GuideChat[];
   useProfileAnswers: boolean;
   appointmentLists: AppointmentList[];
-  credits: { free: number; purchased: number; packsToday: number; purchases: Purchase[] };
+  credits: {
+    free: number;
+    purchased: number;
+    packsToday: number;
+    purchases: Purchase[];
+    /* From GET /credits (admins set these); the demo uses the CREDITS sample values instead. */
+    nextRefillOn?: string;
+    freePerMonth?: number;
+    questionCost?: number;
+    appointmentListCost?: number;
+    isLow?: boolean;
+    packs?: CreditPack[];
+  };
   partner: {
     linked: boolean;
     firstName: string;
@@ -185,7 +198,17 @@ export interface State {
   pendingLevelUp?: TreeLevel;
   dataExport: "none" | "preparing" | "ready";
   deletion?: { daysLeft: number; deletePosts: boolean };
-  suspension?: { reason: string; until: string; appealed?: boolean };
+  suspension?: {
+    reason: string;
+    /** The end date as shown; empty for a permanent suspension. */
+    until: string;
+    permanent?: boolean;
+    appealed?: boolean;
+    /** False once the 14 days to appeal have passed. */
+    canAppeal?: boolean;
+    /** The moderator's decision the appeal is filed against. */
+    actionId?: string;
+  };
 }
 
 export const EMPTY_ME: Me = {
@@ -412,8 +435,8 @@ export const ARTICLE_SLUGS = ARTICLES.map((a) => a.slug);
 /* v4: the backend fills the signed-in member's slices; saved prototype personas start over. */
 const KEY = "fertility-grove-state-v4";
 
-/** Signed out, before the API session (if any) loads. The features the backend doesn't serve yet
-    (Grove Guide, credits, family space…) keep their sample data. TODO(api). */
+/** Signed out, before the API session (if any) loads. The support inbox, which the web app doesn't
+    call yet, keeps its sample data. TODO(api). */
 export function signedOut(): State {
   const sample = persona("member");
   return {
@@ -434,6 +457,9 @@ export function signedOut(): State {
     stories: [],
     mentorRequests: [],
     notifications: [],
+    guideChats: [],
+    appointmentLists: [],
+    family: { items: [], notes: [], activity: [] },
     conversations: sample.conversations.filter((c) => c.kind === "support"),
     matchedPosts: undefined,
     matchedGroups: undefined,

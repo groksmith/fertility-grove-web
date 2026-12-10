@@ -36,7 +36,7 @@ export function decodeAvatar(code: string | null | undefined): { hue?: Hue; pres
   return {};
 }
 
-/* TODO(api): the API has no avatar background colour yet (docs/backend-tasks.md B1). Until it
+/* TODO(api): the API has no avatar background colour yet (Jira FG-56). Until it
    does, the member's own choice is kept on this device, and everyone else shows the PRD's default,
    Green. */
 const HUE_KEY = "fg.avatarHue";

@@ -1,5 +1,6 @@
 /* Follows, blocks, member search and profiles (PRD §6, §10), and people matches (§11). */
 
+import type { ReportBody, ReportKind } from "@/lib/api/moderation";
 import { httpClient } from "@/lib/http";
 
 export interface MemberProfileDto {
@@ -26,6 +27,8 @@ export interface MemberProfileDto {
     canRequest: boolean;
   } | null;
   showsPartnerBadge: boolean;
+  /** Set only on the Fertility Grove Support account (PRD §6, the team badge). */
+  teamBadge?: string | null;
 }
 
 export interface MemberItemDto {
@@ -55,4 +58,14 @@ export const socialApi = {
   peers: () => httpClient.get<{ peers: PeerMatchDto[] }>("/matches/peers"),
   notForMe: (kind: "Peer" | "Mentor", memberId: string) =>
     httpClient.post(`/matches/${kind}/${memberId}/not-for-me`),
+  /** POST /{posts|comments|members|conversations}/{id}/reports → 201 { message }. */
+  report: (kind: ReportKind, target: string, body: ReportBody) =>
+    httpClient.post<{ message: string | null }>(`${REPORT_PATH[kind](target)}/reports`, body),
+};
+
+const REPORT_PATH: Record<ReportKind, (target: string) => string> = {
+  post: (id) => `/posts/${id}`,
+  comment: (id) => `/comments/${id}`,
+  profile: (handle) => at(handle),
+  conversation: (id) => `/conversations/${id}`,
 };

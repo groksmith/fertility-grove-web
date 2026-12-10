@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  apiAppointmentType,
   apiMessagePolicy,
   apiPostType,
   apiSource,
+  appointmentType,
   contentStatus,
+  guideReplyKind,
   messagePolicy,
   minutesSince,
   postType,
@@ -86,5 +89,21 @@ describe("options and avatars", () => {
       showRealName: false,
       handle: "annie",
     });
+  });
+});
+
+describe("Grove Guide enums", () => {
+  it("maps appointment types both ways", () => {
+    expect(appointmentType("EggRetrieval")).toBe("Egg retrieval");
+    expect(apiAppointmentType("Egg retrieval")).toBe("EggRetrieval");
+    expect(apiAppointmentType("Follow-up")).toBe("FollowUp");
+    expect(apiAppointmentType("Something else")).toBe("Other");
+  });
+
+  it("maps answer outcomes to the screen's reply kinds", () => {
+    expect(guideReplyKind("Medication")).toBe("dosing");
+    expect(guideReplyKind("NotCovered")).toBe("no-coverage");
+    expect(guideReplyKind("Crisis")).toBe("crisis");
+    expect(guideReplyKind(undefined)).toBe("answer");
   });
 });

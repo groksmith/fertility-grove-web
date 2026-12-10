@@ -9,7 +9,7 @@ import type { Me } from "@/lib/mock-server";
 const orNull = (v: string | undefined | null) => (v?.trim() ? v.trim() : null);
 const codeOrNull = (v: string | undefined | null) => (v ? codeOf(v) : null);
 
-/** The avatar the API stores; its background colour stays on this device until B1 lands. */
+/** The avatar the API stores; its background colour stays on this device until Jira FG-56 lands. */
 function avatarOf(m: Me) {
   rememberHue(m.avatarHue);
   return avatarCode(m.avatarPreset);

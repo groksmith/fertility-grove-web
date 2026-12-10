@@ -7,20 +7,30 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, History } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
+import { DetailSkeleton, EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
-import { type FamilyNoteInput, familyNoteSchema, familyService } from "@/features/family";
+import {
+  type FamilyNoteInput,
+  familyNoteSchema,
+  familyService,
+  useFamilyNote,
+  usePastNote,
+} from "@/features/family";
 import { timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
 
 export default function FamilyNotePage() {
   const { id } = useParams<{ id: string }>();
-  const note = useStore((s) => s.family.notes.find((n) => n.id === id));
+  const past = useSearchParams().get("past") === "1";
+  const live = useFamilyNote(id, !past);
+  const kept = usePastNote(id, past);
+  const demo = useStore((s) => s.demo);
+  const note = useStore((s) => s.family.notes.find((n) => n.id === id && !!n.past === past));
   const partner = useStore((s) => s.partner.firstName || "Your partner");
   const [editing, setEditing] = useState(false);
   // Errors show on save, stay until the next save (even across Cancel and Edit), and never
@@ -34,9 +44,10 @@ export default function FamilyNotePage() {
   const [title, body] = useWatch({ control: form.control, name: ["title", "body"] });
   const save = (values: FamilyNoteInput) => {
     if (!note) return false;
-    familyService.editNote(note.id, values.title.trim(), values.body.trim());
+    void familyService
+      .editNote(note.id, values.title.trim(), values.body.trim())
+      .then((r) => toast(r.ok ? "Note saved" : r.error));
     setEditing(false);
-    toast("Note saved");
     return true;
   };
   /** The guard's Save: the same rules, checked synchronously. */
@@ -58,6 +69,8 @@ export default function FamilyNotePage() {
     onSave: commit,
   });
 
+  const pending = past ? kept.isPending : live.isPending;
+  if (!demo && pending && (!note || (!past && !note.body))) return <DetailSkeleton />;
   if (!note) {
     return (
       <EmptyState
@@ -158,9 +171,9 @@ export default function FamilyNotePage() {
                       <button
                         type="button"
                         className="mt-2 text-[13px] font-semibold text-accent hover:underline"
-                        onClick={() => {
-                          familyService.restore(note.id, v.id);
-                          toast("Earlier version restored");
+                        onClick={async () => {
+                          const r = await familyService.restore(note.id, v.id);
+                          toast(r.ok ? "Earlier version restored" : r.error);
                         }}
                       >
                         Restore this version
