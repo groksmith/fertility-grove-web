@@ -10,14 +10,22 @@ export function watchPageHealth(page: Page) {
   const origin = () => new URL(page.url()).origin;
 
   page.on("console", (message) => {
-    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+    if (message.type() !== "error") return;
+    // WebKit's notice that it doesn't support one of the viewport tag's hints (interactive-widget,
+    // which Chromium and Firefox use to resize for the on-screen keyboard): the browser's, not ours.
+    if (/^Viewport argument key "interactive-widget" not recognized/.test(message.text())) return;
+    problems.push(`console: ${message.text()}`);
   });
   page.on("pageerror", (error) => problems.push(`exception: ${error.message}`));
   page.on("requestfailed", (request) => {
     // Navigating away aborts in-flight media and prefetches; that is not a broken asset. Each
-    // engine words it its own way: Chromium ERR_ABORTED, WebKit "cancelled", Firefox
-    // NS_BINDING_ABORTED.
-    if (/ERR_ABORTED|^cancelled$|NS_BINDING_ABORTED/.test(request.failure()?.errorText ?? ""))
+    // engine words it its own way: Chromium ERR_ABORTED, WebKit "cancelled" (macOS) or "Load
+    // request cancelled" (Linux), Firefox NS_BINDING_ABORTED.
+    if (
+      /ERR_ABORTED|^cancelled$|Load request cancelled|NS_BINDING_ABORTED/.test(
+        request.failure()?.errorText ?? "",
+      )
+    )
       return;
     problems.push(`failed: ${request.url()} (${request.failure()?.errorText})`);
   });

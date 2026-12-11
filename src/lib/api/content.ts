@@ -223,7 +223,14 @@ export function toGroup(g: GroupDto, had?: Group): Group {
 
 /** Merge posts and stories (and their authors and group names) into the cache. */
 export function withPosts(s: State, list: PostSummaryDto[]): State {
-  const posts = list.filter((p) => !p.isSuccessStory).map(toPost);
+  const posts = list
+    .filter((p) => !p.isSuccessStory)
+    .map((p) =>
+      keepModeration(
+        toPost(p),
+        s.posts.find((x) => x.id === p.id),
+      ),
+    );
   const stories = list.filter((p) => p.isSuccessStory).map(toStory);
   const stubs = list
     .filter((p) => p.groupId && !s.groups.some((g) => g.id === p.groupId))
@@ -246,6 +253,20 @@ export function withPosts(s: State, list: PostSummaryDto[]): State {
         }),
       ),
     ),
+  };
+}
+
+/** The appeal state comes from GET /moderation-actions/{id}, not from the posts lists: a list
+    re-read keeps what that read set for the same decision, so a fresh appeal doesn't flip back to
+    "Appeal" when the two answers arrive in the other order. */
+function keepModeration(next: Post, had: Post | undefined): Post {
+  if (!had || !next.removalActionId || had.removalActionId !== next.removalActionId) return next;
+  return {
+    ...next,
+    appealed: had.appealed,
+    appealStatus: had.appealStatus,
+    decisionNote: had.decisionNote,
+    canAppeal: had.canAppeal,
   };
 }
 
