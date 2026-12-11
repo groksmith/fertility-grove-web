@@ -1406,8 +1406,12 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal-ready [data-reveal] {
+  /* No entrances: the landing's parts are simply there, without fading in. */
+  .reveal-ready [data-reveal],
+  .reveal-ready [data-reveal] .guide-light {
+    opacity: 1;
     transform: none;
+    transition: none;
   }
 
   *,

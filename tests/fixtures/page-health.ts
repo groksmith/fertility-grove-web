@@ -14,8 +14,11 @@ export function watchPageHealth(page: Page) {
   });
   page.on("pageerror", (error) => problems.push(`exception: ${error.message}`));
   page.on("requestfailed", (request) => {
-    // Navigating away aborts in-flight media and prefetches; that is not a broken asset.
-    if (request.failure()?.errorText.includes("ERR_ABORTED")) return;
+    // Navigating away aborts in-flight media and prefetches; that is not a broken asset. Each
+    // engine words it its own way: Chromium ERR_ABORTED, WebKit "cancelled", Firefox
+    // NS_BINDING_ABORTED.
+    if (/ERR_ABORTED|^cancelled$|NS_BINDING_ABORTED/.test(request.failure()?.errorText ?? ""))
+      return;
     problems.push(`failed: ${request.url()} (${request.failure()?.errorText})`);
   });
   page.on("response", (response) => {

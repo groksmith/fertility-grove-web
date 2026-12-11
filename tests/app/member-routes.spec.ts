@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { signIn } from "../fixtures/api";
+import { axeViolations } from "../fixtures/axe";
 import { watchPageHealth } from "../fixtures/page-health";
 
 // The member app, signed in against the API fixtures (tests/fixtures/api.ts): every /api/v1 call is
@@ -35,5 +36,12 @@ for (const route of MEMBER_ROUTES) {
     await expect(page).toHaveURL(new RegExp(`${route}$`));
     await expect(page.locator("h1").first()).toBeVisible();
     expect(health.problems).toEqual([]);
+  });
+
+  // WCAG 2.2 AA on every member page (PRD §21 criterion 8).
+  test(`${route} passes the accessibility checks`, async ({ page }) => {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
   });
 }

@@ -18,7 +18,7 @@ function memberCalls(page: import("@playwright/test").Page) {
   return calls;
 }
 
-test("Annie's demo is filled and saves without the API", async ({ page }) => {
+test("Annie's demo is filled and saves without the API", async ({ page, isMobile }) => {
   const health = watchPageHealth(page);
   await mockApi(page);
   const calls = memberCalls(page);
@@ -36,7 +36,8 @@ test("Annie's demo is filled and saves without the API", async ({ page }) => {
   await page.getByText("A safe place to vent", { exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/Saved\. Your suggestions will refresh/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Prototype tools/ })).toBeVisible();
+  // The section list sits beside the open section on wider screens; a phone shows one or the other.
+  if (!isMobile) await expect(page.getByRole("link", { name: /Prototype tools/ })).toBeVisible();
 
   expect(calls.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
   expect(health.problems).toEqual([]);

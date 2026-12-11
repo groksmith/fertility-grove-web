@@ -200,7 +200,6 @@ function AccountMenu() {
             {...p}
             type="button"
             title={displayName(me)}
-            aria-label={`Your account, ${displayName(me)}`}
             className="nav-row press flex w-full items-center justify-center gap-3 rounded-[14px] p-2 text-left hover:bg-line xl:justify-start"
           >
             <Avatar member={me} size={36} />
@@ -214,6 +213,8 @@ function AccountMenu() {
                 Sunlight
               </span>
             </span>
+            {/* The visible name and level are the button's name (WCAG 2.5.3), then what it opens. */}
+            <span className="sr-only">, your account</span>
             <ChevronsUpDown size={16} className="hidden shrink-0 text-muted xl:block" aria-hidden />
           </button>
         )}
@@ -525,7 +526,7 @@ function GuideButton() {
     <aside aria-label="Grove Guide">
       <Link
         href="/guide"
-        aria-label="Ask Grove Guide, the AI assistant"
+        aria-label="Grove Guide AI assistant"
         data-folded={folded || undefined}
         className="guide-fab rise press fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 flex h-14 items-center rounded-full bg-accent p-2 text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(3,30,15,0.5)] hover:bg-black lg:right-8 lg:bottom-8"
       >
@@ -535,7 +536,7 @@ function GuideButton() {
         <span className="guide-label hidden sm:grid">
           <span className="min-w-0 overflow-hidden">
             <span className="flex items-center gap-2 pr-3 pl-1 whitespace-nowrap">
-              Grove Guide
+              Grove Guide{" "}
               <span
                 aria-hidden
                 className="rounded-full bg-white/10 px-1.5 py-px text-[12px] font-bold tracking-wide text-brand"

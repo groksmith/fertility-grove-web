@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { mockApi } from "../fixtures/api";
+import { axeViolations } from "../fixtures/axe";
 import { watchPageHealth } from "../fixtures/page-health";
 
 // Every signed-out page renders, with no console error, CSP violation, uncaught exception or missing
@@ -36,6 +37,13 @@ for (const route of PUBLIC_ROUTES) {
     expect(response?.status()).toBe(200);
     await expect(page.locator("h1").first()).toBeVisible();
     expect(health.problems).toEqual([]);
+  });
+
+  // WCAG 2.2 AA on every signed-out page (PRD §21 criterion 8).
+  test(`${route} passes the accessibility checks`, async ({ page }) => {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
   });
 }
 
