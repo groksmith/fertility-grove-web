@@ -28,6 +28,8 @@ export interface SharedItemDetailDto extends SharedItemDto {
     appointmentType: string | null;
     appointmentDate: string | null;
     questions: SharedQuestionDto[] | null;
+    /** Every saved version, newest first: who changed it and when (PRD §7a criterion 4). */
+    history?: SharedListVersionDto[] | null;
   } | null;
   /** A shared journey summary: onboarding codes, read with `labelsOf`. */
   journey?: {
@@ -40,6 +42,15 @@ export interface SharedItemDetailDto extends SharedItemDto {
   article?: { id: string; title: string | null; summary: string | null } | null;
   /** A shared Grove Guide answer (one exchange). */
   guideAnswer?: { question: string | null; answer: string | null; askedAt: string } | null;
+}
+
+export interface SharedListVersionDto {
+  id: string;
+  savedAt: string;
+  savedByMe: boolean;
+  savedByFirstName: string | null;
+  restoredFromId: string | null;
+  questions: SharedQuestionDto[] | null;
 }
 
 export interface FamilyNoteSummaryDto {
@@ -113,6 +124,8 @@ export const familyApi = {
       questions: { topic: string; text: string }[];
     },
   ) => httpClient.put<unknown>(`/family/shared/${id}/list`, { sharedItemId: id, ...body }),
+  restoreList: (id: string, versionId: string) =>
+    httpClient.post<void>(`/family/shared/${id}/list/history/${versionId}/restore`),
 
   notes: () => httpClient.get<FamilyNoteSummaryDto[]>("/family/notes"),
   note: (id: string) => httpClient.get<FamilyNoteDto>(`/family/notes/${id}`),
@@ -122,6 +135,7 @@ export const familyApi = {
     httpClient.put<void>(`/family/notes/${id}`, { noteId: id, ...body }),
   restore: (id: string, versionId: string) =>
     httpClient.post<void>(`/family/notes/${id}/history/${versionId}/restore`),
+  deleteNote: (id: string) => httpClient.delete<void>(`/family/notes/${id}`),
 
   pastNotes: () => httpClient.get<PastNoteDto[]>("/family/past-notes"),
   pastNote: (id: string) => httpClient.get<PastNoteDto>(`/family/past-notes/${id}`),

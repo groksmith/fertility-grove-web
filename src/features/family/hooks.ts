@@ -3,7 +3,7 @@
 
 import { daysSince, familyAccess, familyKind, minutesSince } from "@/lib/api/enums";
 import { labelsOf } from "@/lib/api/options";
-import { useCachedQuery } from "@/lib/api/query";
+import { useCachedPages, useCachedQuery } from "@/lib/api/query";
 import { isApiId } from "@/lib/api/samples";
 import { paragraphs } from "@/lib/format";
 import type { State } from "@/lib/mock-server";
@@ -256,19 +256,28 @@ export function usePastNote(id: string, enabled = true) {
 
 /** GET /family/activity: the newest 20 changes. */
 export function useFamilyActivity(enabled = true) {
-  return useCachedQuery({
+  return useCachedPages({
     queryKey: familyKeys.activity,
-    queryFn: () => familyApi.activity(1),
+    fetchPage: familyApi.activity,
     enabled,
-    apply: (s, d) =>
-      withFamily(s, {
-        activity: (d.items ?? []).map(
-          (a): FamilyActivity => ({
-            id: a.id,
-            text: activityText(a),
-            minutesAgo: minutesSince(a.occurredAt),
-          }),
-        ),
-      }),
+    // Every event, newest first (PRD §7a): page 1 starts the list again, later pages add older.
+    apply: (s, d, page) => {
+      const rows = (d.items ?? []).map(
+        (a): FamilyActivity => ({
+          id: a.id,
+          text: activityText(a),
+          minutesAgo: minutesSince(a.occurredAt),
+        }),
+      );
+      return withFamily(s, {
+        activity:
+          page === 1
+            ? rows
+            : [
+                ...s.family.activity,
+                ...rows.filter((r) => !s.family.activity.some((x) => x.id === r.id)),
+              ],
+      });
+    },
   });
 }

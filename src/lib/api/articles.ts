@@ -61,6 +61,10 @@ export function coverKey(diagnoses: string[]): string {
   return "unexplained-infertility";
 }
 
+/** The cover image for a diagnosis (Learn's "Browse by diagnosis"). */
+export const diagnosisCover = (label: string) =>
+  `/assets/brand/learn/${coverKey([label])}-topic.webp`;
+
 /** The cover image for an article id (or a launch article's own slug). */
 export function coverFor(slug: string): string {
   return `/assets/brand/learn/${covers.get(slug) ?? (slug in HUES ? slug : "unexplained-infertility")}-topic.webp`;
@@ -85,27 +89,44 @@ function plain(text: string) {
     .trim();
 }
 
-/** "## Heading" blocks become sections; blank-line paragraphs and list items become paragraphs. */
-export function sectionsOf(body: string): Article["sections"] {
+/** "## Heading" blocks become sections, each with its Markdown kept for the page to render
+    (PRD §16) and plain paragraphs for search and reading time. `slugs` are the API's anchors, in
+    the sections' order. */
+export function sectionsOf(body: string, slugs: (string | null)[] = []): Article["sections"] {
   const out: Article["sections"] = [];
   let current: Article["sections"][number] | null = null;
+  let raw: string[] = [];
   let para: string[] = [];
   const flush = () => {
     if (para.length && current) current.body.push(plain(para.join(" ")));
     para = [];
   };
-  for (const raw of body.split(/\r?\n/)) {
-    const line = raw.trim();
-    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+  const close = () => {
+    flush();
+    if (current) current.markdown = raw.join("\n").trim();
+    raw = [];
+  };
+  for (const source of body.split(/\r?\n/)) {
+    const line = source.trim();
+    // Sections start at "#" or "##"; deeper headings stay inside the section.
+    const heading = /^#{1,2}\s+(.*)$/.exec(line);
     if (heading) {
-      flush();
-      current = { heading: plain(heading[1] ?? ""), body: [] };
+      close();
+      const slug = slugs[out.filter((s) => s.heading).length] ?? undefined;
+      current = { heading: plain(heading[1] ?? ""), body: [], ...(slug ? { slug } : {}) };
       out.push(current);
       continue;
     }
     if (!current) {
       current = { heading: "", body: [] };
       out.push(current);
+    }
+    raw.push(source);
+    if (/^#{3,6}\s+/.test(line)) {
+      flush();
+      para = [line.replace(/^#{3,6}\s+/, "")];
+      flush();
+      continue;
     }
     if (!line) flush();
     else if (/^([-*+]|\d+\.)\s+/.test(line)) {
@@ -114,7 +135,7 @@ export function sectionsOf(body: string): Article["sections"] {
       flush();
     } else para.push(line);
   }
-  flush();
+  close();
   return out.filter((s) => s.heading || s.body.length);
 }
 
@@ -123,7 +144,12 @@ export function toArticle(a: ArticleCardDto | ArticleDto, had?: Article): Articl
   const key = coverKey(diagnoses);
   covers.set(a.id, key);
   const full = "body" in a && !a.isPreview ? a : null;
-  const sections = full?.body ? sectionsOf(full.body) : (had?.sections ?? []);
+  const sections = full?.body
+    ? sectionsOf(
+        full.body,
+        full.sections.map((x) => x.slug),
+      )
+    : (had?.sections ?? []);
   const words = sections
     .flatMap((s) => s.body)
     .join(" ")
@@ -144,5 +170,6 @@ export function toArticle(a: ArticleCardDto | ArticleDto, had?: Article): Articl
     sources: full ? full.sources.map((url) => ({ label: url, url })) : (had?.sources ?? []),
     relatedGroups: full ? full.relatedGroups.map((g) => g.id) : (had?.relatedGroups ?? []),
     hue: HUES[key] ?? "green",
+    disclaimer: full?.medicalDisclaimer ?? had?.disclaimer,
   };
 }

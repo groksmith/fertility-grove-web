@@ -118,12 +118,18 @@ export default function CreditsPage() {
                         </span>
                         <span className="block text-[13px] text-muted">
                           {p.daysAgo === 0 ? "Today" : `${p.daysAgo} days ago`}
+                          {p.receiptNumber && <> · Receipt {p.receiptNumber}</>}
                         </span>
                       </span>
                       <span className="text-right">
                         <span className="tabular block text-[15px] font-semibold">
                           {usd(p.price)}
                         </span>
+                        {p.tax !== undefined && p.tax > 0 && (
+                          <span className="tabular block text-[12.5px] text-muted">
+                            incl. {usd(p.tax)} tax
+                          </span>
+                        )}
                         <span
                           className={`block text-[13px] font-semibold ${p.status === "paid" ? "text-green-ink" : p.status === "failed" ? "text-danger" : "text-muted"}`}
                         >

@@ -26,6 +26,8 @@ const toPurchase = (p: PurchaseDto): Purchase => ({
   price: p.amount,
   status: purchaseStatus(p.status),
   daysAgo: daysSince(p.paidAt),
+  receiptNumber: p.receiptNumber ?? undefined,
+  tax: p.tax ?? undefined,
 });
 
 /** GET /credits: balance, next refill, costs and packs (all set by admins). */

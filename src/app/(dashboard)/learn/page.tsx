@@ -15,9 +15,11 @@ import { Spot } from "@/components/art/Scenes";
 import { EmptyState, MoreOnScroll, PageHeader, SampleTag } from "@/components/shared";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DIAGNOSES } from "@/config/options";
 import { articleCover, useArticles, useRecommendedArticles } from "@/features/learn";
 import { searchSchema } from "@/features/search";
-import { labelsOf, listCodes } from "@/lib/api/options";
+import { diagnosisCover } from "@/lib/api/articles";
+import { codeOf, isOption, labelsOf, listCodes, OPTION, optionLabels } from "@/lib/api/options";
 import { useStore } from "@/lib/mock-server";
 import type { Article } from "@/types/domain";
 
@@ -65,11 +67,14 @@ export default function LearnPage() {
   const form = useForm({ resolver: zodResolver(searchSchema), defaultValues: { q: "" } });
   const q = useWatch({ control: form.control, name: "q" });
   const [topic, setTopic] = useState<string | null>(null);
+  const [diagnosis, setDiagnosis] = useState<string | null>(null);
   // GET /learn/articles: the library, the search as you type and a topic, filtered on the server
   // and loaded page by page; and GET /learn/recommended.
-  const library = useArticles();
+  useArticles();
   const term = q.trim();
-  const filtered = useArticles(term ? { search: term } : { topic: topic ?? undefined });
+  const filtered = useArticles(
+    term ? { search: term } : diagnosis ? { diagnosis } : { topic: topic ?? undefined },
+  );
   useRecommendedArticles();
   const idsOf = (data: typeof filtered.data) =>
     (data?.pages ?? []).flatMap((p) => p.articles.map((a) => a.id));
@@ -112,7 +117,12 @@ export default function LearnPage() {
     : Array.from(new Set(ARTICLES.flatMap((a) => a.topics))).sort();
 
   const needle = term.toLowerCase();
-  const results = !(term || topic)
+  // "Browse by diagnosis" (PRD §16): one row per diagnosis the admins list, each opening
+  // GET /learn/articles?diagnosis=. The samples keep the prototype's one row per article.
+  const diagnoses = optionLabels("diagnosis", DIAGNOSES).filter(
+    (d) => !isOption(d, OPTION.other) && codeOf(d) !== "not_diagnosed_yet",
+  );
+  const results = !(term || topic || diagnosis)
     ? null
     : samples
       ? ARTICLES.filter((a) =>
@@ -121,7 +131,9 @@ export default function LearnPage() {
                 .join(" ")
                 .toLowerCase()
                 .includes(needle)
-            : topic !== null && a.topics.includes(topic),
+            : diagnosis !== null
+              ? a.diagnoses.includes(diagnosis)
+              : topic !== null && a.topics.includes(topic),
         )
       : idsOf(filtered.data).flatMap((id) => ARTICLES.filter((a) => a.slug === id));
 
@@ -155,7 +167,11 @@ export default function LearnPage() {
         <section aria-labelledby="results-h">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 id="results-h" className="text-[20px] font-semibold">
-              {term ? `Results for “${term}”` : `Topic: ${topic}`}
+              {term
+                ? `Results for “${term}”`
+                : diagnosis
+                  ? `Diagnosis: ${diagnosis}`
+                  : `Topic: ${topic}`}
             </h2>
             <button
               type="button"
@@ -163,6 +179,7 @@ export default function LearnPage() {
               onClick={() => {
                 form.setValue("q", "");
                 setTopic(null);
+                setDiagnosis(null);
               }}
             >
               Clear
@@ -217,42 +234,79 @@ export default function LearnPage() {
             <h2 id="dx-h" className="mb-4 text-[20px] font-semibold">
               Browse by diagnosis
             </h2>
-            <Panel className="p-2">
-              <ul className="grid grid-cols-1 sm:grid-cols-2">
-                {ARTICLES.map((a) => (
-                  <li key={a.slug}>
-                    <Link
-                      href={`/learn/${a.slug}`}
-                      className="press flex items-center gap-4 rounded-[14px] p-3 hover:bg-raised"
-                    >
-                      <span
-                        aria-hidden
-                        className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[10px] ring-1 ring-line ring-inset"
+            {!samples ? (
+              <Panel className="p-2">
+                <ul className="grid grid-cols-1 sm:grid-cols-2">
+                  {diagnoses.map((d) => (
+                    <li key={d}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopic(null);
+                          setDiagnosis(d);
+                        }}
+                        className="press flex w-full items-center gap-4 rounded-[14px] p-3 text-left hover:bg-raised"
                       >
-                        <Image
-                          src={articleCover(a.slug)}
-                          alt=""
-                          fill
-                          sizes="128px"
-                          quality={90}
-                          className="object-cover"
-                        />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-ink">
-                          {a.diagnosis === "Unexplained" ? "Unexplained infertility" : a.diagnosis}
-                          {a.sample && <SampleTag />}
+                        <span
+                          aria-hidden
+                          className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[10px] ring-1 ring-line ring-inset"
+                        >
+                          <Image
+                            src={diagnosisCover(d)}
+                            alt=""
+                            fill
+                            sizes="128px"
+                            quality={90}
+                            className="object-cover"
+                          />
                         </span>
-                        <span className="block truncate text-[13px] text-muted">
-                          {a.title} · {a.readMinutes} min
+                        <span className="min-w-0 text-[15px] font-semibold text-ink">
+                          {d === "Unexplained" ? "Unexplained infertility" : d}
                         </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-            <MoreOnScroll query={library} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : (
+              <Panel className="p-2">
+                <ul className="grid grid-cols-1 sm:grid-cols-2">
+                  {ARTICLES.map((a) => (
+                    <li key={a.slug}>
+                      <Link
+                        href={`/learn/${a.slug}`}
+                        className="press flex items-center gap-4 rounded-[14px] p-3 hover:bg-raised"
+                      >
+                        <span
+                          aria-hidden
+                          className="relative h-12 w-16 shrink-0 overflow-hidden rounded-[10px] ring-1 ring-line ring-inset"
+                        >
+                          <Image
+                            src={articleCover(a.slug)}
+                            alt=""
+                            fill
+                            sizes="128px"
+                            quality={90}
+                            className="object-cover"
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-ink">
+                            {a.diagnosis === "Unexplained"
+                              ? "Unexplained infertility"
+                              : a.diagnosis}
+                            {a.sample && <SampleTag />}
+                          </span>
+                          <span className="block truncate text-[13px] text-muted">
+                            {a.title} · {a.readMinutes} min
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
           </section>
 
           <section aria-labelledby="topic-h">
@@ -264,7 +318,10 @@ export default function LearnPage() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setTopic(t)}
+                  onClick={() => {
+                    setDiagnosis(null);
+                    setTopic(t);
+                  }}
                   className="press h-10 rounded-full border border-line-strong bg-panel px-4 text-[14px] font-semibold text-ink-soft hover:text-ink"
                 >
                   {t}

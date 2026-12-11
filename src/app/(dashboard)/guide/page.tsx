@@ -157,7 +157,7 @@ function Turn({ chatId, turn, balance }: { chatId: string; turn: GuideTurn; bala
       >
         {turn.kind !== "crisis" && (
           <span className="tabular">
-            {turn.cost} credit used · {balance} left
+            {plural(turn.cost, "credit")} used · {balance} left
           </span>
         )}
         <span className="flex-1" />
@@ -268,6 +268,8 @@ function GuideScreen() {
   const q = useWatch({ control: form.control, name: "question" });
   const [outOfCredits, setOutOfCredits] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
+  // Deleting one chat is permanent too (PRD §17 criterion 9): asked first, like Delete all.
+  const [confirmOne, setConfirmOne] = useState<{ id: string; title: string } | null>(null);
   const { ui } = useResult();
   const end = useRef<HTMLDivElement>(null);
 
@@ -360,12 +362,7 @@ function GuideScreen() {
                     <button
                       type="button"
                       aria-label={`Delete chat ${c.title}`}
-                      onClick={async () => {
-                        const r = await guideService.deleteChat(c.id);
-                        if (!r.ok) return toast(r.error);
-                        if (c.id === chatId) setChatId(null);
-                        toast("Chat deleted");
-                      }}
+                      onClick={() => setConfirmOne({ id: c.id, title: c.title })}
                       className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-raised hover:text-danger"
                     >
                       <Trash2 size={15} />
@@ -480,7 +477,8 @@ function GuideScreen() {
             />
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p className="tabular flex-1 text-[14px] text-ink-soft">
-                This question uses {settings.questionCost} credit. You have {balance} left.
+                This question uses {plural(settings.questionCost, "credit")}. You have {balance}{" "}
+                left.
               </p>
               <Button type="submit" disabled={!q.trim() || asking}>
                 Ask
@@ -526,6 +524,32 @@ function GuideScreen() {
             Delete all
           </Button>
           <Button variant="ghost" onClick={() => setConfirmAll(false)}>
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={!!confirmOne}
+        onClose={() => setConfirmOne(null)}
+        title="Delete this chat?"
+        description="The chat will be removed. This can't be undone."
+      >
+        <div className="flex gap-2">
+          <Button
+            variant="danger"
+            onClick={async () => {
+              const c = confirmOne;
+              setConfirmOne(null);
+              if (!c) return;
+              const r = await guideService.deleteChat(c.id);
+              if (!r.ok) return toast(r.error);
+              if (c.id === chatId) setChatId(null);
+              toast("Chat deleted");
+            }}
+          >
+            Delete chat
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirmOne(null)}>
             Cancel
           </Button>
         </div>

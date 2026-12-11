@@ -232,10 +232,14 @@ export interface Article {
   lastReviewed: string;
   nextReview: string;
   readMinutes: number;
-  sections: { heading: string; body: string[] }[];
+  /** Each section's plain paragraphs (search, reading time) and, from the API, its Markdown and
+      anchor (`sections[].slug`). */
+  sections: { heading: string; body: string[]; markdown?: string; slug?: string }[];
   sources: { label: string; url: string }[];
   relatedGroups: string[];
   hue: Hue;
+  /** The admins' medical disclaimer (GET /learn/articles/{id} `medicalDisclaimer`). */
+  disclaimer?: string;
   /** Unset means published. */
   status?: "published" | "draft";
 }
@@ -402,6 +406,9 @@ export interface Purchase {
   price: number;
   status: "paid" | "failed" | "pending";
   daysAgo: number;
+  /** The receipt (PRD §18), and the sales tax included in the price. */
+  receiptNumber?: string;
+  tax?: number;
 }
 
 export type InviteStatus = "pending" | "accepted" | "expired" | "cancelled";

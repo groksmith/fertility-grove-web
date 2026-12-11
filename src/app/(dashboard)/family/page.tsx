@@ -379,7 +379,7 @@ export default function FamilyPage() {
   const linked = p.linked;
   const shared = useSharedItems(linked);
   useFamilyNotes(linked);
-  useFamilyActivity(linked);
+  const activity = useFamilyActivity(linked);
   usePastNotes();
   // What the share dialog offers: the member's lists and saved articles.
   useAppointmentLists();
@@ -540,7 +540,7 @@ export default function FamilyPage() {
           <Panel className="p-5">
             <h2 className="text-[16px] font-semibold">Activity</h2>
             <ol className="mt-3 space-y-3">
-              {s.family.activity.slice(0, 12).map((a) => (
+              {s.family.activity.map((a) => (
                 <li key={a.id} className="flex gap-3 text-[14px] leading-snug">
                   <span
                     aria-hidden
@@ -553,6 +553,17 @@ export default function FamilyPage() {
                 </li>
               ))}
             </ol>
+            {activity.hasNextPage && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-3"
+                disabled={activity.isFetchingNextPage}
+                onClick={() => void activity.fetchNextPage()}
+              >
+                {activity.isFetchingNextPage ? "Loading…" : "Show more"}
+              </Button>
+            )}
           </Panel>
           {s.family.notes.some((n) => n.past) && <PastNotes s={s} />}
         </aside>

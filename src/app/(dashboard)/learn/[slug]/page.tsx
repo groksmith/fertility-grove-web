@@ -25,6 +25,7 @@ import {
 import { nextReviewOf } from "@/lib/api/prototype-fill";
 import { isApiId } from "@/lib/api/samples";
 import { hueInk } from "@/lib/hue";
+import { Markdown } from "@/lib/markdown";
 import { useStore } from "@/lib/mock-server";
 
 export default function ArticlePage() {
@@ -119,9 +120,17 @@ export default function ArticlePage() {
 
               <div className="mt-8 max-w-[66ch] space-y-8">
                 {a.sections.map((sec) => (
-                  <section key={sec.heading} id={sectionId(sec.heading)} className="scroll-mt-24">
+                  <section
+                    key={sec.heading}
+                    // The API's anchor, so group reading links land on the right section.
+                    id={sec.slug ?? sectionId(sec.heading)}
+                    className="scroll-mt-24"
+                  >
                     <h2 className="text-[22px] font-semibold text-ink">{sec.heading}</h2>
-                    {sec.heading.startsWith("Questions") ? (
+                    {sec.markdown !== undefined ? (
+                      // The API's body, as Markdown (PRD §16).
+                      <Markdown source={sec.markdown} />
+                    ) : sec.heading.startsWith("Questions") ? (
                       <ul className="mt-3 space-y-2">
                         {sec.body.map((b) => (
                           <li key={b} className="flex gap-3 text-[16px] leading-relaxed text-ink">
@@ -162,7 +171,7 @@ export default function ArticlePage() {
                 </section>
 
                 <p className="rounded-[10px] bg-raised p-4 text-[14px] leading-relaxed text-ink-soft">
-                  {DISCLAIMER}
+                  {a.disclaimer || DISCLAIMER}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
