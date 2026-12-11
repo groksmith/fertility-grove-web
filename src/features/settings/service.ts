@@ -70,7 +70,9 @@ async function save(patch: Partial<Me>): Promise<Result> {
     // About me and My story are crisis-checked: the header opens the card.
     await Promise.all([...groups].map((g) => SEND[g](next)));
     if (groups.has("community") || groups.has("health")) await loadSession();
-    void refresh(["profile"]);
+    // Answers that drive matching (journey, looking for, "I'd like a mentor"…) change the
+    // suggestions (PRD §11 criterion 10): peers, mentors, groups and recommended reading.
+    void refresh(["profile"], ["matches"], ["groups", "matches"], ["learn", "recommended"]);
     return ok();
   } catch (error) {
     const restore = Object.fromEntries(

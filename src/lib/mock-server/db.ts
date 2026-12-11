@@ -103,6 +103,15 @@ export interface Me {
     bio: string;
     helpsWith: string[];
     capacity: number;
+    /** GET /profile/me/mentoring; unset in the demo, which works these out itself. */
+    canMentor?: boolean;
+    /** Why mentoring can't be turned on (a removed badge, say), in the API's words. */
+    unavailableReason?: string;
+    /** Whether "Fill from my profile" has anything to fill, and what (diagnoses, stages, paths). */
+    canFillFromProfile?: boolean;
+    profileHelps?: string[];
+    /** Places in use: active connections and waiting requests. */
+    openConnections?: number;
   };
   skipped: string[];
   /** The member's fixed invite code (PRD §10). It never changes with the handle. */
@@ -155,6 +164,9 @@ export interface State {
   suggestedCommunity?: CommunityId;
   /** GET /profile/me/groups `myPostCount`, by group id: the Dashboard's "N posts from you". */
   myPostCounts?: Record<string, number>;
+  /** The success stories GET /feed returned (PRD §10 criterion 1): they show in the For you feed
+      beside the posts. */
+  feedStories?: string[];
   me: Me;
   members: Member[];
   following: string[];

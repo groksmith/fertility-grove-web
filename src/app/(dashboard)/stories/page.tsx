@@ -7,6 +7,7 @@
 import { PenLine } from "lucide-react";
 import { useState } from "react";
 import { Spot } from "@/components/art/Scenes";
+import { StoryCard } from "@/components/common/StoryCard";
 import { EmptyState, MoreOnScroll } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
@@ -14,7 +15,6 @@ import { Panel } from "@/components/ui/panel";
 import { WHAT_HELPED } from "@/config/options";
 import { useStories } from "@/features/stories";
 import { useStore } from "@/lib/mock-server";
-import { StoryCard } from "./_components/StoryCard";
 
 export default function StoriesPage() {
   const s = useStore();

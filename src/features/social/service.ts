@@ -87,6 +87,8 @@ export const socialService = {
       async () => {
         await socialApi.block(handleOf(id));
         await loadSession();
+        // The block ended any mentoring between them (PRD §12 criterion 14).
+        void refresh(["mentorships"], ["conversations"]);
       },
     );
   },

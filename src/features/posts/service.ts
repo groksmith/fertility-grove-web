@@ -70,6 +70,8 @@ export const postService = {
       });
       set((s) => ({ ...s, me: { ...s.me, guidelinesAccepted: true } }));
       void refreshPosts();
+      // Accepted with this first post or story: the form stops asking.
+      void refresh(["guidelines"]);
       return ok({ id: sent.data.id, crisis: crisisOf(sent, sent.data) });
     } catch (error) {
       return failure(error);

@@ -8,15 +8,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
+import { FirstPostGuidelines } from "@/components/common/FirstPostGuidelines";
 import { useResult } from "@/components/common/Safety";
 import { FormField, useUnsavedGuard } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Choices } from "@/components/ui/choices";
 import { Panel } from "@/components/ui/panel";
 import { DIAGNOSES, SOURCES, STORY_TYPES, WHAT_HELPED } from "@/config/options";
 import { useIsClinician } from "@/features/settings";
 import { type CreateStoryInput, createStorySchema } from "@/features/stories";
+import { useFirstPostGuidelines } from "@/features/support";
 import type { Result } from "@/lib/api/result";
 import { useStore } from "@/lib/mock-server";
 import type { Source, StoryType } from "@/types/domain";
@@ -44,6 +47,11 @@ export function StoryForm({
   const me = useStore((s) => s.me);
   // Only a verified clinician may mark a story "Clinician input" (PRD §9).
   const clinician = useIsClinician();
+  // A first story, like a first post, accepts the community guidelines (PRD §9 criterion 2).
+  const guidelines = useFirstPostGuidelines();
+  const [agreed, setAgreed] = useState(false);
+  const [agreeError, setAgreeError] = useState<string>();
+  const mustAgree = !initial && guidelines.must;
   const [done, setDone] = useState(false);
   // One form-level message, set on Publish and replaced (or cleared) by the next Publish.
   const form = useForm({
@@ -78,6 +86,9 @@ export function StoryForm({
     <form
       noValidate
       onSubmit={form.handleSubmit(async (values) => {
+        if (mustAgree && !agreed)
+          return setAgreeError("Please accept the community guidelines to post.");
+        setAgreeError(undefined);
         if (values.title.length > 150 || values.body.length > 5000)
           return form.setError("root", {
             message: "Titles can be up to 150 characters and stories up to 5,000.",
@@ -195,6 +206,13 @@ export function StoryForm({
             ]}
           />
         </Panel>
+        {mustAgree && (
+          <FirstPostGuidelines rules={guidelines.rules}>
+            <Checkbox checked={agreed} onChange={setAgreed} error={agreeError}>
+              I&apos;ve read and accept the community guidelines
+            </Checkbox>
+          </FirstPostGuidelines>
+        )}
         <Button type="submit" size="lg">
           {submitLabel}
         </Button>

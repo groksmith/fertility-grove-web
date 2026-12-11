@@ -18,19 +18,25 @@ import { Field } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { DIAGNOSES, JOURNEY_STAGES, PATHS, TREATMENTS } from "@/config/options";
+import { DIAGNOSES, JOURNEY_STAGES, PATHS } from "@/config/options";
 import { type MentorSetupInput, mentorService, mentorSetupSchema } from "@/features/mentors";
+import { codeOf, isOption, OPTION, optionLabels } from "@/lib/api/options";
 import { useStore } from "@/lib/mock-server";
 import { canMentor, towardNext } from "@/lib/rules/sunlight";
 
-const HELP_OPTIONS: string[] = Array.from(
-  new Set<string>([
-    ...DIAGNOSES.filter((d) => d !== "Other" && d !== "Not diagnosed yet"),
-    ...TREATMENTS.filter((t) => t !== "Other"),
-    ...JOURNEY_STAGES.slice(0, 8),
-    ...PATHS.slice(1, 5),
-  ]),
-);
+/** "I can help with" (PRD §12): diagnoses, stages and paths, as the admins list them. No
+    treatments: the API takes only these three. */
+function helpOptions(): string[] {
+  return Array.from(
+    new Set<string>([
+      ...optionLabels("diagnosis", DIAGNOSES).filter(
+        (d) => !isOption(d, OPTION.other) && codeOf(d) !== "not_diagnosed_yet",
+      ),
+      ...optionLabels("journeyStage", JOURNEY_STAGES),
+      ...optionLabels("pathToParenthood", PATHS),
+    ]),
+  );
+}
 
 export default function MentorSetupPage() {
   const me = useStore((s) => s.me);
@@ -50,7 +56,9 @@ export default function MentorSetupPage() {
     control: form.control,
     name: ["bio", "helpsWith", "capacity", "agreed"],
   });
-  const eligible = canMentor(me.level, me.founding);
+  // The API decides (a removed badge can't be turned back on); the demo works it out.
+  const eligible = me.mentoring.canMentor ?? canMentor(me.level, me.founding);
+  const HELP_OPTIONS = helpOptions();
   const m = me.mentoring;
   const dirty =
     eligible &&
@@ -85,6 +93,25 @@ export default function MentorSetupPage() {
     return save(r.data);
   };
   const guard = useUnsavedGuard({ dirty, onSave: commit });
+
+  // Grown enough, yet not allowed: the API's reason (a removed badge, say).
+  if (!eligible && me.mentoring.unavailableReason && (me.founding || canMentor(me.level, false))) {
+    return (
+      <>
+        <Link
+          href="/mentors"
+          className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] font-semibold text-muted hover:text-ink"
+        >
+          <ArrowLeft size={16} /> Mentors
+        </Link>
+        <Panel className="mx-auto flex max-w-xl flex-col items-center p-8 text-center">
+          <Spot kind="shelter" size={140} />
+          <h1 className="serif mt-4 text-[32px] leading-tight">Mentoring isn&apos;t available</h1>
+          <p className="mt-2 text-[15px] text-ink-soft">{me.mentoring.unavailableReason}</p>
+        </Panel>
+      </>
+    );
+  }
 
   if (!eligible) {
     // Toward Blossom Tree: the API's progress when that's the next level, else the PRD's 750.
@@ -135,9 +162,12 @@ export default function MentorSetupPage() {
     );
   }
 
-  const profileHelps = [...me.diagnoses, ...me.treatments, ...me.stages].filter((x) =>
-    HELP_OPTIONS.includes(x),
-  );
+  // "Fill from my profile": the API's lists and its say on whether there's anything to fill;
+  // the demo reads the member's own answers.
+  const profileHelps = (
+    me.mentoring.profileHelps ?? [...me.diagnoses, ...me.stages, ...me.paths]
+  ).filter((x) => HELP_OPTIONS.includes(x));
+  const canFill = (me.mentoring.canFillFromProfile ?? me.healthConsent) && profileHelps.length > 0;
 
   return (
     <>
@@ -186,7 +216,7 @@ export default function MentorSetupPage() {
                 />
               )}
             />
-            {me.healthConsent && profileHelps.length > 0 && (
+            {canFill && (
               <div className="mt-3">
                 <button
                   type="button"

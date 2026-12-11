@@ -1,6 +1,7 @@
 /* Help content for the Help page, signed in or out (plain queries: visitors have no session). */
 
 import { useQuery } from "@tanstack/react-query";
+import { useStore } from "@/lib/mock-server";
 import { type HelpDto, helpApi } from "./api";
 import { HELP_FAQ } from "./faq";
 
@@ -42,4 +43,22 @@ export function useCrisisResources() {
     staleTime: TEN_MINUTES,
   });
   return (query.data?.resources ?? []).filter((line) => line.trim());
+}
+
+/** The community guidelines a first post or story must accept (PRD §9 criterion 2), signed in:
+    `must` while this member hasn't accepted the current version, and the rules to show. The demo
+    keeps its own flag (`me.guidelinesAccepted`). */
+export function useFirstPostGuidelines(): { must: boolean; rules: string[]; loading: boolean } {
+  const demo = useStore((s) => s.demo === true);
+  const accepted = useStore((s) => s.me.guidelinesAccepted);
+  const ready = useStore((s) => s.session === "ready" && s.signedIn);
+  const query = useQuery({
+    queryKey: ["guidelines", "me"],
+    queryFn: helpApi.myGuidelines,
+    enabled: ready && !demo,
+    staleTime: TEN_MINUTES,
+  });
+  const rules = (query.data?.rules ?? []).map((r) => r.label).filter(Boolean);
+  if (demo) return { must: !accepted, rules: [], loading: false };
+  return { must: !!query.data?.mustAccept, rules, loading: query.isPending };
 }

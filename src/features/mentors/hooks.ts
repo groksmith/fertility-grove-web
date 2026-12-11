@@ -33,6 +33,11 @@ export function toRequest(m: MentorshipDto): MentorRequest {
     note: m.responseNote ?? m.statusMessage ?? undefined,
     daysAgo: daysSince(m.createdAt),
     feedbackGiven: !m.canLeaveFeedback,
+    otherAway: m.otherMemberIsAway || undefined,
+    offerOthers: m.offerOtherMentors || undefined,
+    endedBy: m.endedBy === "Me" ? "me" : m.endedBy === "Them" ? "them" : undefined,
+    thankYouNote: m.thankYouNote ?? undefined,
+    conversationId: m.conversationId ?? undefined,
   };
 }
 

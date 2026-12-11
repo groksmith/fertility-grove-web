@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CommentComposer, CommentItem } from "@/components/common/Comments";
+import { StoryCard } from "@/components/common/StoryCard";
 import { DetailSkeleton, EmptyState } from "@/components/shared";
 import { LinkButton } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
@@ -15,14 +16,15 @@ import { Segmented } from "@/components/ui/segmented";
 import { commentCount, commentsFor, usePost } from "@/features/posts";
 import { useStore } from "@/lib/mock-server";
 import type { Post } from "@/types/domain";
-import { StoryCard } from "../_components/StoryCard";
 
 export default function StoryPage() {
   const { id } = useParams<{ id: string }>();
   const s = useStore();
-  const [sort, setSort] = useState<"top" | "newest">("top");
+  // Unset until the member picks: the API's `commentSort` for this story.
+  const [picked, setPicked] = useState<"top" | "newest">();
   // GET /posts/{id}: a story is a post without a group; its thread comes with it.
-  const query = usePost(id ?? "", sort);
+  const query = usePost(id ?? "", picked);
+  const sort = picked ?? (query.data?.commentSort === "Newest" ? "newest" : "top");
   const story = s.stories.find((x) => x.id === id);
 
   if (!story && query.isPending) return <DetailSkeleton />;
@@ -83,7 +85,7 @@ export default function StoryPage() {
               <Segmented
                 label="Sort comments"
                 value={sort}
-                onChange={setSort}
+                onChange={setPicked}
                 options={[
                   { id: "top", label: "Top" },
                   { id: "newest", label: "Newest" },

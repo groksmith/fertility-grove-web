@@ -60,7 +60,12 @@ export function useFeed(
       }),
     // An empty feed: the prototype's sample posts stand in (the `feed` selector shows them).
     apply: (s, d, page) => {
-      const next = withPosts(s, d.posts);
+      const stories = d.posts.filter((p) => p.isSuccessStory).map((p) => p.id);
+      const next = {
+        ...withPosts(s, d.posts),
+        // Success stories in the feed (PRD §10): page 1 starts the list again.
+        feedStories: page === 1 ? stories : [...new Set([...(s.feedStories ?? []), ...stories])],
+      };
       const unfiltered = !groups.length && !types.length;
       return unfiltered && page === 1 && d.totalCount === 0 ? withSamplePosts(next) : next;
     },
@@ -87,13 +92,18 @@ export function useGroupPosts(groupId: string, sort: Sort = "newest", enabled = 
   });
 }
 
-/** GET /posts/{id} with its thread. A post that isn't available leaves the cache. */
-export function usePost(id: string, sort: "top" | "newest" = "top") {
+/** GET /posts/{id} with its thread. With no `sort`, the API picks the order (`commentSort`:
+    newest first for "Just sharing", PRD §9 criterion 13). A post that isn't available leaves the
+    cache. */
+export function usePost(id: string, sort?: "top" | "newest") {
   return useCachedQuery({
-    queryKey: postKeys.post(id, sort),
+    queryKey: postKeys.post(id, sort ?? "default"),
     queryFn: async () => {
       try {
-        return await postsApi.post(id, sort === "top" ? "Top" : "Newest");
+        return await postsApi.post(
+          id,
+          sort === undefined ? undefined : sort === "top" ? "Top" : "Newest",
+        );
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 404) {
           set((s) => ({

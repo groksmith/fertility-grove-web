@@ -205,17 +205,18 @@ export default function MemberPage() {
                 {msg === "request" ? "Send a message request" : "Message"}
               </LinkButton>
             ) : null}
+            {/* A full or paused mentor says so (PRD §12 criterion 3); the API's canRequest
+                decides the button (an open request elsewhere, two mentors already…). */}
             {m &&
-              !m.paused &&
               (myRequest ? (
                 <span className="inline-flex h-11 items-center rounded-full bg-purple-tint px-4 text-[14px] font-semibold text-purple-ink">
                   {myRequest.status === "accepted" ? "Your mentor" : "Request sent"}
                 </span>
-              ) : mentorFull ? (
+              ) : m.paused || mentorFull ? (
                 <span className="inline-flex h-11 items-center rounded-full bg-raised px-4 text-[14px] text-muted">
                   Not taking requests right now
                 </span>
-              ) : (
+              ) : member.canRequestMentor === false ? null : (
                 <Button variant="secondary" onClick={() => setAsking(true)}>
                   Request mentoring
                 </Button>

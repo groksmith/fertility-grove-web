@@ -111,16 +111,27 @@ export default function PostPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const s = useStore();
-  const [sort, setSort] = useState<"top" | "newest">("top");
+  // Unset until the member picks: the API's order for this post (see below).
+  const [picked, setPicked] = useState<"top" | "newest">();
   const [editing, setEditing] = useState(false);
   const [report, setReport] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [, copy] = useCopy();
   const { handle, ui } = useResult();
   // GET /posts/{id} with its thread, into the cache this page reads.
-  const query = usePost(id, sort);
+  const query = usePost(id, picked);
 
   const post = s.posts.find((p) => p.id === id);
+  // The API's `commentSort` (newest first for "Just sharing"); the demo applies the same rule.
+  const sort =
+    picked ??
+    (query.data
+      ? query.data.commentSort === "Newest"
+        ? "newest"
+        : "top"
+      : post?.type === "Just sharing"
+        ? "newest"
+        : "top");
   const loading = query.isPending && !post?.body;
   const group = post && groupOf(s, post.groupId);
   const author = post && person(s, post.authorId);
@@ -363,7 +374,7 @@ export default function PostPage() {
             <Segmented
               label="Sort comments"
               value={sort}
-              onChange={setSort}
+              onChange={setPicked}
               options={[
                 { id: "top", label: "Top" },
                 { id: "newest", label: "Newest" },

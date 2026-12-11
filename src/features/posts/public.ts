@@ -10,7 +10,7 @@ import { isApiId, withSampleGroups } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
 import { get } from "@/lib/mock-server";
 import type { Group } from "@/types/domain";
-import { postsApi, type VisitorPostDto } from "./api";
+import { type PublicPostDto, postsApi, type VisitorPostDto } from "./api";
 import { guestGroups, type PublicPost, publicFeed, publicGroup, publicPost } from "./selectors";
 
 /** The prototype's community, for visitors while the API has no public groups or posts yet. */
@@ -68,6 +68,30 @@ export function toPublicPost(v: VisitorPostDto, listed: boolean, group?: Group):
     },
     replies: v.replyCount,
     listed,
+  };
+}
+
+/** A shared post with no visitor view (a link-only share): the top-level fields the share link
+    carries, in the visitor shape. */
+export function fromShare(p: PublicPostDto): VisitorPostDto {
+  return {
+    id: p.id,
+    groupId: "",
+    groupName: p.groupName,
+    type: p.type ?? "JustSharing",
+    title: p.title,
+    body: p.body ?? null,
+    source: "",
+    sourceLink: null,
+    topicTags: [],
+    authorDisplayName: p.authorDisplayName ?? null,
+    authorTreeLevel: "Seed",
+    authorPronouns: null,
+    authorBadge: null,
+    score: p.score ?? 0,
+    replyCount: 0,
+    isEdited: p.isEdited ?? false,
+    createdAt: p.createdAt ?? new Date().toISOString(),
   };
 }
 
@@ -135,7 +159,9 @@ export function usePublicPost(id: string) {
     queryFn: async () => {
       if (!isApiId(id)) return publicPost(samples(), id);
       const p = await orNull(() => postsApi.publicPost(id));
-      return p?.visitor ? toPublicPost(p.visitor, p.shownToVisitors) : null;
+      if (!p) return null;
+      if (p.visitor) return toPublicPost(p.visitor, p.shownToVisitors);
+      return p.title || p.body ? toPublicPost(fromShare(p), p.shownToVisitors) : null;
     },
     enabled: !!id,
   });

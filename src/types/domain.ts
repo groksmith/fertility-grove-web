@@ -282,6 +282,16 @@ export interface MentorRequest {
   note?: string;
   daysAgo: number;
   feedbackGiven?: boolean;
+  /** The other member is away for now (GET /mentorships `otherMemberIsAway`). */
+  otherAway?: boolean;
+  /** Ended by the mentor leaving or losing the badge: point to other mentors on the path. */
+  offerOthers?: boolean;
+  /** Who ended it, from my side. */
+  endedBy?: "me" | "them";
+  /** The mentee's thank-you note, shown to the mentor. */
+  thankYouNote?: string;
+  /** The mentoring conversation. */
+  conversationId?: string;
 }
 
 export type NotificationKind =

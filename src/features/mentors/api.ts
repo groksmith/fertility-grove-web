@@ -53,7 +53,8 @@ export const mentorsApi = {
       note: note || null,
     }),
   end: (id: string) => httpClient.post(`/mentorships/${id}/end`),
-  feedback: (id: string, helpful: "Yes" | "Somewhat" | "No", thankYouNote: string) =>
+  /** `helpful` is optional (PRD §12): null when the member skips the question. */
+  feedback: (id: string, helpful: "Yes" | "Somewhat" | "No" | null, thankYouNote: string) =>
     httpClient.put(`/mentorships/${id}/feedback`, {
       mentorshipId: id,
       helpful,

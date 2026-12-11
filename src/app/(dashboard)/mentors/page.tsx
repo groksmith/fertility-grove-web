@@ -6,11 +6,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { Name } from "@/components/common/Person";
+import { Name, Person } from "@/components/common/Person";
 import { useResult } from "@/components/common/Safety";
+import { useTurnOffMentoring } from "@/components/common/TurnOffMentoring";
 import {
   Avatar,
   BadgeChip,
@@ -242,6 +244,7 @@ function Connection({ r }: { r: MentorRequest }) {
         </span>
       </div>
       <div className="mt-2 pl-[52px] text-[14px] leading-relaxed text-ink-soft">
+        {r.otherAway && r.status === "accepted" && <p>Your mentor is away for now.</p>}
         {r.status === "waiting" && (
           <p>Mentors usually reply within 7 days. If they can&apos;t, you can ask someone else.</p>
         )}
@@ -263,6 +266,19 @@ function Connection({ r }: { r: MentorRequest }) {
               End connection
             </Button>
           </div>
+        )}
+        {r.status === "ended" && r.offerOthers && (
+          <p>
+            Your mentoring with {name} has ended.{" "}
+            <Link href="#find-h" className="font-semibold text-accent hover:underline">
+              Here are other mentors on your path.
+            </Link>
+          </p>
+        )}
+        {r.status === "ended" && !r.offerOthers && r.endedBy && (
+          <p>
+            {r.endedBy === "me" ? "You ended this connection." : `${name} ended this connection.`}
+          </p>
         )}
         {r.status === "ended" && !r.feedbackGiven && (
           <Button size="sm" variant="secondary" onClick={() => setFeedback(true)}>
@@ -296,7 +312,8 @@ function Connection({ r }: { r: MentorRequest }) {
         <form
           className="space-y-5"
           onSubmit={form.handleSubmit(({ helpful, thanks }) => {
-            void mentorService.feedback(r.id, helpful[0] ?? "Yes", thanks);
+            // Skipping "Was this helpful" sends nothing for it (PRD §12: optional).
+            void mentorService.feedback(r.id, helpful[0] ?? null, thanks);
             setFeedback(false);
             toast("Thank you. Your note was sent.");
           })}
@@ -335,6 +352,7 @@ function Connection({ r }: { r: MentorRequest }) {
 
 function Incoming({ r }: { r: MentorRequest }) {
   const s = useStore();
+  const router = useRouter();
   const mentee = person(s, r.menteeId);
   const [note, setNote] = useState("");
   if (!mentee) return null;
@@ -370,9 +388,12 @@ function Incoming({ r }: { r: MentorRequest }) {
       </Field>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
-          onClick={() => {
-            mentorService.respond(r.id, true, note);
+          onClick={async () => {
+            const res = await mentorService.respond(r.id, true, note);
+            if (!res.ok) return;
             toast("Accepted. A Mentoring conversation is open in Messages.");
+            // The mentoring chat opens (PRD §12).
+            if (res.id) router.push(`/messages/${res.id}`);
           }}
         >
           Accept
@@ -391,6 +412,37 @@ function Incoming({ r }: { r: MentorRequest }) {
   );
 }
 
+/** A member I mentor, now or before (PRD §12): the chat while it's open, and their thank-you. */
+function Mentee({ r }: { r: MentorRequest }) {
+  const s = useStore();
+  const mentee = person(s, r.menteeId);
+  if (!mentee) return null;
+  const name = displayName(mentee);
+  return (
+    <li>
+      <Person member={mentee} sub={r.status === "accepted" ? "Mentoring now" : "Ended"} size={36} />
+      <div className="mt-1.5 space-y-1.5 pl-12 text-[14px] leading-relaxed text-ink-soft">
+        {r.otherAway && r.status === "accepted" && <p>{name} is away for now.</p>}
+        {r.status === "ended" && r.endedBy && (
+          <p>
+            {r.endedBy === "me" ? "You ended this connection." : `${name} ended this connection.`}
+          </p>
+        )}
+        {r.thankYouNote && (
+          <blockquote className="rounded-[14px] bg-raised px-3 py-2 text-ink">
+            “{r.thankYouNote}”
+          </blockquote>
+        )}
+        {r.status === "accepted" && r.conversationId && (
+          <LinkButton href={`/messages/${r.conversationId}`} size="sm" variant="secondary">
+            Open conversation
+          </LinkButton>
+        )}
+      </div>
+    </li>
+  );
+}
+
 export default function MentorsPage() {
   const s = useStore();
   // GET /mentorships and GET /matches/mentors, into the cache this page reads.
@@ -400,10 +452,18 @@ export default function MentorsPage() {
   const matches = mentorMatches(s, 3);
   const mine = s.mentorRequests.filter((r) => r.menteeId === "me");
   const incoming = s.mentorRequests.filter((r) => r.mentorId === "me" && r.status === "waiting");
-  const mentoring = s.mentorRequests.filter(
-    (r) => r.mentorId === "me" && r.status === "accepted",
-  ).length;
-  const eligible = canMentor(me.level, me.founding);
+  // Places in use: active connections and waiting requests (GET /profile/me/mentoring).
+  const inUse =
+    me.mentoring.openConnections ??
+    s.mentorRequests.filter(
+      (r) => r.mentorId === "me" && (r.status === "accepted" || r.status === "waiting"),
+    ).length;
+  // The API decides who may mentor (a removed badge, say); the demo works it out.
+  const eligible = me.mentoring.canMentor ?? canMentor(me.level, me.founding);
+  const mentees = s.mentorRequests.filter(
+    (r) => r.mentorId === "me" && (r.status === "accepted" || r.status === "ended"),
+  );
+  const turnOff = useTurnOffMentoring();
   const active = mine.filter((r) => r.status === "accepted").length;
 
   const lede = incoming.length
@@ -430,7 +490,7 @@ export default function MentorsPage() {
                     Requests to you
                   </h2>
                   <span className="tabular text-[13px] text-muted">
-                    {mentoring} of {me.mentoring.capacity} places in use
+                    {inUse} of {me.mentoring.capacity} places in use
                   </span>
                 </div>
                 {incoming.length ? (
@@ -545,14 +605,7 @@ export default function MentorsPage() {
                   <LinkButton href="/mentors/setup" variant="secondary" size="sm">
                     Edit mentor profile
                   </LinkButton>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      mentorService.turnOff();
-                      toast("Mentoring turned off. Waiting requests were declined kindly.");
-                    }}
-                  >
+                  <Button variant="ghost" size="sm" onClick={turnOff.ask}>
                     Turn off mentoring
                   </Button>
                 </div>
@@ -567,6 +620,8 @@ export default function MentorsPage() {
                   Set up mentoring
                 </LinkButton>
               </div>
+            ) : me.mentoring.unavailableReason && (me.founding || canMentor(me.level, false)) ? (
+              <p className="mt-2 text-[14px] text-muted">{me.mentoring.unavailableReason}</p>
             ) : (
               <p className="mt-2 text-[14px] text-muted">
                 Mentoring opens at Blossom Tree, 750 Sunlight. You have{" "}
@@ -577,6 +632,18 @@ export default function MentorsPage() {
               </p>
             )}
           </Panel>
+
+          {mentees.length > 0 && (
+            <Panel className="p-5">
+              <h2 className="text-[16px] font-semibold">Your mentees</h2>
+              <ul className="mt-3 space-y-4">
+                {mentees.map((r) => (
+                  <Mentee key={r.id} r={r} />
+                ))}
+              </ul>
+            </Panel>
+          )}
+          {turnOff.ui}
         </aside>
       </div>
     </>

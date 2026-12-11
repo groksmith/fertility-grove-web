@@ -38,6 +38,8 @@ function TypeLabel({ group }: { group: Group }) {
 function GroupRow({ group, why }: { group: Group; why?: string }) {
   const joined = useStore((s) => s.joined.includes(group.id));
   const weekly = postsThisWeekOf(group);
+  // A Members-only group the member hasn't joined shows its name and description only (PRD §8).
+  const locked = group.readAccess === "members-only" && !joined;
   return (
     // Phone: cover beside the text, the button under it. Wider: the button on the right.
     <li className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 py-4 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4">
@@ -65,34 +67,49 @@ function GroupRow({ group, why }: { group: Group; why?: string }) {
             </span>
           )}
         </div>
-        {why && <p className="mt-0.5 text-[13px] font-semibold text-green-ink">{why}</p>}
+        {why && !locked && <p className="mt-0.5 text-[13px] font-semibold text-green-ink">{why}</p>}
         <p className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-ink-soft">
           {group.description}
         </p>
-        <p className="tabular mt-1 text-[13px] text-muted">
-          {plural(group.members, "member")}
-          {" · "}
-          <SampleValue sample={weekly.sample}>{plural(weekly.value, "post")} this week</SampleValue>
-        </p>
-      </div>
-      <Button
-        size="sm"
-        variant={joined ? "quiet" : "secondary"}
-        aria-pressed={joined}
-        className="col-start-2 justify-self-start sm:col-start-3 sm:row-start-1"
-        onClick={() => {
-          groupService.toggleJoin(group.id);
-          if (!group.sample) toast(joined ? `Left ${group.name}` : `Joined ${group.name}`);
-        }}
-      >
-        {joined ? (
-          <>
-            <Check size={15} /> Joined
-          </>
-        ) : (
-          "Join"
+        {!locked && (
+          <p className="tabular mt-1 text-[13px] text-muted">
+            {plural(group.members, "member")}
+            {" · "}
+            <SampleValue sample={weekly.sample}>
+              {plural(weekly.value, "post")} this week
+            </SampleValue>
+          </p>
         )}
-      </Button>
+      </div>
+      <div className="col-start-2 flex flex-wrap items-center gap-1 justify-self-start sm:col-start-3 sm:row-start-1 sm:justify-self-end">
+        {/* A suggestion can be turned down (PRD §11): it leaves the matches for good. */}
+        {why && !joined && (
+          <button
+            type="button"
+            onClick={() => groupService.notForMe(group.id)}
+            className="press inline-flex h-9 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+          >
+            Not for me
+          </button>
+        )}
+        <Button
+          size="sm"
+          variant={joined ? "quiet" : "secondary"}
+          aria-pressed={joined}
+          onClick={() => {
+            groupService.toggleJoin(group.id);
+            if (!group.sample) toast(joined ? `Left ${group.name}` : `Joined ${group.name}`);
+          }}
+        >
+          {joined ? (
+            <>
+              <Check size={15} /> Joined
+            </>
+          ) : (
+            "Join"
+          )}
+        </Button>
+      </div>
     </li>
   );
 }

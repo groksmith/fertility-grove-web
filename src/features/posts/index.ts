@@ -24,6 +24,7 @@ export {
   commentCount,
   commentsFor,
   feed,
+  feedStories,
   guestGroups,
   type PublicPost,
   publicFeed,

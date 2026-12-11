@@ -35,6 +35,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { DataExport, DeleteAccount } from "@/components/common/AccountTools";
 import { Name } from "@/components/common/Person";
 import { useSignOut } from "@/components/common/SignOut";
+import { useTurnOffMentoring } from "@/components/common/TurnOffMentoring";
 import { useUnlinkPartner } from "@/components/common/UnlinkPartner";
 import { Avatar, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
@@ -839,6 +840,7 @@ function Partner({ s }: { s: State }) {
 
 function Mentoring({ s }: { s: State }) {
   const m = s.me.mentoring;
+  const turnOff = useTurnOffMentoring();
   return (
     <Section
       id="mentoring"
@@ -856,13 +858,7 @@ function Mentoring({ s }: { s: State }) {
             <LinkButton href="/mentors/setup" variant="secondary">
               Edit mentor profile
             </LinkButton>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                mentorService.turnOff();
-                toast("Mentoring turned off");
-              }}
-            >
+            <Button variant="ghost" onClick={turnOff.ask}>
               Turn off mentoring
             </Button>
           </div>
@@ -872,6 +868,7 @@ function Mentoring({ s }: { s: State }) {
           Set up mentoring
         </LinkButton>
       )}
+      {turnOff.ui}
     </Section>
   );
 }

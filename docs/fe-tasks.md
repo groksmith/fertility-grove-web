@@ -5,10 +5,6 @@ when the list is empty.
 
 ## Release-gap web tasks (started 2026-12-10)
 
-### Phase 5: groups, posts, matching, mentors
-- [ ] Topic tags and guidelines from the API, story guidelines, group rules in the composer, locked groups, no-rules link, comment sort, public post fallback (source: Jira FG-69)
-- [ ] Not for me on groups, refresh after edits, 5 and 5 on the feed, mentor states and settings from the API, setup topics, mentees view, feedback null, confirm off, open chat, refresh after block (source: Jira FG-70)
-
 ### Phase 6: Learn, Guide, credits, family
 - [ ] Markdown article bodies, API disclaimer, browse by diagnosis, credit plurals, confirm one chat delete, receipt and tax (source: Jira FG-73)
 - [ ] Shared list history and restore, delete notes, past notes copy and delete, activity paging (source: Jira FG-74)

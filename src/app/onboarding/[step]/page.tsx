@@ -1003,6 +1003,15 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
                       <p className="truncate text-[15px] font-semibold">{group.name}</p>
                       <p className="truncate text-[13px] text-muted">{why}</p>
                     </div>
+                    {!joined && (
+                      <button
+                        type="button"
+                        onClick={() => groupService.notForMe(group.id)}
+                        className="press inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+                      >
+                        Not for me
+                      </button>
+                    )}
                     <Button
                       size="sm"
                       variant={joined ? "quiet" : "secondary"}

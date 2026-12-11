@@ -47,6 +47,8 @@ export const storyService = {
         allowSharingOutside: false,
       });
       void refresh(["stories"], ["posts"], ["dashboard"]);
+      // Accepted with this first post or story: the form stops asking.
+      void refresh(["guidelines"]);
       return ok({ id: sent.data.id, crisis: crisisOf(sent, sent.data) });
     } catch (error) {
       return failure(error);

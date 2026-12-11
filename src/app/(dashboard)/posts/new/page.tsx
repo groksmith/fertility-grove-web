@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
+import { FirstPostGuidelines } from "@/components/common/FirstPostGuidelines";
 import { offersVisitors, PostVisibility } from "@/components/common/PostVisibility";
 import { useResult } from "@/components/common/Safety";
 import { EmptyState, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
@@ -20,18 +21,12 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { POST_TYPE_HELP, POST_TYPES, SOURCES, TOPIC_TAGS } from "@/config/options";
-import { useGroups } from "@/features/groups";
+import { useGroup, useGroups } from "@/features/groups";
 import { createPostSchema, type PostInput, postService } from "@/features/posts";
 import { useIsClinician } from "@/features/settings";
+import { useFirstPostGuidelines } from "@/features/support";
+import { optionLabels } from "@/lib/api/options";
 import { useStore } from "@/lib/mock-server";
-
-const GUIDELINES = [
-  "Share your own experience. Say when something is your opinion or came from your doctor.",
-  "No medical advice about someone else's care, no selling, and no pressure.",
-  "Keep pregnancy news in Success stories, so others can choose when to see it.",
-  "Never share someone else's private information.",
-  "If someone may be in danger, report it. We review those first.",
-];
 
 function Composer() {
   const params = useSearchParams();
@@ -80,6 +75,9 @@ function Composer() {
   const { handle, ui } = useResult();
 
   const group = s.groups.find((g) => g.id === groupId);
+  // GET /groups/{id}: the chosen group's rules and Members-only notice, shown while posting.
+  useGroup(groupId ?? "");
+  const guidelines = useFirstPostGuidelines();
   const membersOnly = group?.readAccess === "members-only";
   // Only a verified clinician may pick "Clinician input" (PRD §9).
   const clinician = useIsClinician();
@@ -120,7 +118,7 @@ function Composer() {
 
   /** The guidelines rule reads the member's state, so it runs beside the schema, last. */
   const missingAgreement = (agreed: boolean) => {
-    if (s.me.guidelinesAccepted || agreed) return false;
+    if (!guidelines.must || agreed) return false;
     form.setError("agreed", { message: "Please accept the community guidelines to post." });
     return true;
   };
@@ -277,7 +275,7 @@ function Composer() {
               render={({ field }) => (
                 <ChipSelect
                   label="Topic tags"
-                  options={TOPIC_TAGS}
+                  options={optionLabels("topicTag", TOPIC_TAGS)}
                   value={field.value}
                   onChange={field.onChange}
                   max={5}
@@ -297,33 +295,40 @@ function Composer() {
           />
         </Panel>
 
-        {!s.me.guidelinesAccepted && (
-          <Panel className="p-5 sm:p-7">
-            <h2 className="text-[16px] font-semibold">Before your first post</h2>
-            <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-ink-soft">
-              {GUIDELINES.map((g) => (
-                <li key={g} className="flex gap-2">
-                  <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                  {g}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4">
-              <Controller
-                control={form.control}
-                name="agreed"
-                render={({ field, fieldState }) => (
-                  <Checkbox
-                    checked={field.value}
-                    onChange={field.onChange}
-                    error={fieldState.error?.message}
-                  >
-                    I&apos;ve read and accept the community guidelines
-                  </Checkbox>
-                )}
-              />
-            </div>
+        {(group?.rules || group?.membersOnlyNotice) && (
+          <Panel className="space-y-3 p-5 sm:p-7">
+            {group.membersOnlyNotice && (
+              <p className="rounded-[14px] bg-raised px-4 py-3 text-[14px] text-ink">
+                {group.membersOnlyNotice}
+              </p>
+            )}
+            {group.rules && (
+              <div>
+                <h2 className="text-[16px] font-semibold">{group.name} rules</h2>
+                <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line text-ink-soft">
+                  {group.rules}
+                </p>
+              </div>
+            )}
           </Panel>
+        )}
+
+        {guidelines.must && (
+          <FirstPostGuidelines rules={guidelines.rules}>
+            <Controller
+              control={form.control}
+              name="agreed"
+              render={({ field, fieldState }) => (
+                <Checkbox
+                  checked={field.value}
+                  onChange={field.onChange}
+                  error={fieldState.error?.message}
+                >
+                  I&apos;ve read and accept the community guidelines
+                </Checkbox>
+              )}
+            />
+          </FirstPostGuidelines>
         )}
 
         <div className="flex flex-wrap gap-2">

@@ -157,6 +157,11 @@ function mentoringToMe(m: MyMentoring): Partial<Me> {
       bio: m.bio ?? "",
       helpsWith: labelsOf([...m.diagnoses, ...m.journeyStages, ...m.paths]),
       capacity: m.capacity || 3,
+      canMentor: m.canMentor,
+      unavailableReason: m.unavailableReason ?? undefined,
+      canFillFromProfile: m.canFillFromProfile,
+      profileHelps: labelsOf([...m.profileDiagnoses, ...m.profileJourneyStages, ...m.profilePaths]),
+      openConnections: m.openConnections,
     },
   };
 }
