@@ -160,6 +160,9 @@ export interface Comment {
 export type AppealStatus = "Open" | "DecisionStands" | "Reversed";
 
 export interface Post {
+  /** A question a verified clinician answered (GET posts `isClinicianAnswered`); unset in the
+      demo, which works it out from the comments. */
+  clinicianAnswered?: boolean;
   /** Prototype sample shown while the API has none (lib/api/samples.ts); read-only. */
   sample?: true;
   id: string;
@@ -247,6 +250,9 @@ export interface Message {
   edited?: boolean;
   deleted?: boolean;
   attachedPostId?: string;
+  /** The API's answer: still in the 15-minute edit and delete window (PRD §14). Unset in the
+      demo, which keeps its own clock. */
+  canEdit?: boolean;
 }
 
 export interface Conversation {
@@ -259,6 +265,8 @@ export interface Conversation {
   unread: boolean;
   messages: Message[];
   crisisFlagged?: boolean;
+  /** The API's answer to "may I reply?" (false once they've set "No one", say). Unset in the demo. */
+  canReply?: boolean;
 }
 
 export type MentorRequestStatus = "waiting" | "accepted" | "declined" | "expired" | "ended";
@@ -297,6 +305,8 @@ export interface Notification {
   minutesAgo: number;
   read: boolean;
   actorId?: string;
+  /** The API's notification kind (`PartnerUnlinked`…), for screens that react to one. */
+  source?: string;
 }
 
 export interface SunlightEvent {

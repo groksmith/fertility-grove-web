@@ -543,13 +543,16 @@ function PartnerCard() {
               Cancel invite
             </Button>
           </div>
-          <button
-            type="button"
-            onClick={() => partnerService.demoAccept()}
-            className="mt-3 text-[13px] font-semibold text-accent underline"
-          >
-            Demo: your partner accepts
-          </button>
+          {/* The offline demo has no second account to accept with. */}
+          {s.demo && (
+            <button
+              type="button"
+              onClick={() => partnerService.demoAccept()}
+              className="mt-3 text-[13px] font-semibold text-accent underline"
+            >
+              Demo: your partner accepts
+            </button>
+          )}
         </>
       ) : (
         <form
@@ -1068,7 +1071,8 @@ function GroupsTab() {
       <Panel>
         <ul className="divide-y divide-line">
           {groups.map((g) => {
-            const yours = posts.filter((p) => p.groupId === g.id).length;
+            // The API's count (GET /profile/me/groups); the cached posts in the demo.
+            const yours = s.myPostCounts?.[g.id] ?? posts.filter((p) => p.groupId === g.id).length;
             const muted = s.muted.includes(g.id);
             return (
               <li key={g.id} className="flex items-center gap-4 p-4 sm:px-5">

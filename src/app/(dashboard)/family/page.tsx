@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
+import { useUnlinkPartner } from "@/components/common/UnlinkPartner";
 import { EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
@@ -35,6 +36,7 @@ import {
 } from "@/features/family";
 import { useAppointmentLists } from "@/features/guide";
 import { useSavedArticles } from "@/features/learn";
+import { partnerEndedNotice, useNotifications } from "@/features/notifications";
 import { partnerService } from "@/features/partner";
 import { timeAgo } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
@@ -165,7 +167,8 @@ function Invite({ s }: { s: State }) {
             <li>Never your posts, messages, mentoring or Guide history.</li>
           </ul>
         </Panel>
-        {pending && (
+        {/* The offline demo has no second account to accept with. */}
+        {pending && s.demo && (
           <Panel className="bg-yellow-tint p-5">
             <h2 className="text-[16px] font-semibold text-[var(--yellow-700)]">Prototype</h2>
             <p className="mt-1 text-[14px] text-[var(--yellow-700)]">
@@ -368,8 +371,11 @@ export default function FamilyPage() {
   const s = useStore();
   const [share, setShare] = useState(false);
   const [newNote, setNewNote] = useState(false);
-  const [unlink, setUnlink] = useState(false);
   const p = s.partner;
+  const unlink = useUnlinkPartner(p.firstName);
+  // After an unlink, a block or the partner leaving: the notification says which (GET /notifications).
+  useNotifications();
+  const ended = partnerEndedNotice(s);
   const linked = p.linked;
   const shared = useSharedItems(linked);
   useFamilyNotes(linked);
@@ -387,8 +393,10 @@ export default function FamilyPage() {
           lede="A private space for you and your partner, once you link your accounts."
           art={<Spot kind="roots" size={88} className="hidden sm:block" />}
         />
-        {s.partner.notice && (
-          <p className="mb-4 rounded-[14px] bg-raised p-4 text-[14px]">{s.partner.notice}</p>
+        {ended && (
+          <p role="status" className="mb-4 rounded-[14px] bg-raised p-4 text-[14px]">
+            {ended}
+          </p>
         )}
         <Invite s={s} />
       </>
@@ -525,7 +533,7 @@ export default function FamilyPage() {
                 <p className="text-[13px] text-muted">Linked partners</p>
               </div>
             </div>
-            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setUnlink(true)}>
+            <Button variant="ghost" size="sm" className="mt-3" onClick={unlink.ask}>
               Unlink
             </Button>
           </Panel>
@@ -552,28 +560,7 @@ export default function FamilyPage() {
 
       <ShareDialog open={share} onClose={() => setShare(false)} s={s} />
       <NoteDialog open={newNote} onClose={() => setNewNote(false)} />
-      <Dialog
-        open={unlink}
-        onClose={() => setUnlink(false)}
-        title={`Unlink from ${p.firstName}?`}
-        description={`Sharing ends at once. You each keep your own items, and family notes are copied into a read-only Past family notes area. ${p.firstName} will be told.`}
-      >
-        <div className="flex gap-2">
-          <Button
-            variant="danger"
-            onClick={() => {
-              partnerService.unlink();
-              setUnlink(false);
-              toast("Unlinked");
-            }}
-          >
-            Unlink
-          </Button>
-          <Button variant="ghost" onClick={() => setUnlink(false)}>
-            Cancel
-          </Button>
-        </div>
-      </Dialog>
+      {unlink.ui}
     </>
   );
 }

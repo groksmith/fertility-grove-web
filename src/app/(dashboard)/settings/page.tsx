@@ -35,6 +35,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { DataExport, DeleteAccount } from "@/components/common/AccountTools";
 import { Name } from "@/components/common/Person";
 import { useSignOut } from "@/components/common/SignOut";
+import { useUnlinkPartner } from "@/components/common/UnlinkPartner";
 import { Avatar, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Choices } from "@/components/ui/choices";
@@ -779,6 +780,9 @@ function Notifications({ s }: { s: State }) {
 
 function Partner({ s }: { s: State }) {
   const p = s.partner;
+  const unlink = useUnlinkPartner(p.firstName);
+  // Every pending invite (the API keeps up to 10); the demo has its one.
+  const pending = p.invites ?? (p.invite?.status === "pending" ? [p.invite] : []);
   return (
     <Section
       id="partner"
@@ -789,16 +793,46 @@ function Partner({ s }: { s: State }) {
         <p className="text-[15px]">
           You&apos;re linked with <strong>{p.firstName}</strong>.
         </p>
-      ) : p.invite?.status === "pending" ? (
-        <p className="text-[15px]">
-          Invite pending for <strong>{p.invite.email}</strong>.
-        </p>
+      ) : pending.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {pending.map((inv) => (
+            <li key={inv.id ?? inv.email} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <p className="min-w-0 text-[15px] [overflow-wrap:anywhere]">
+                Invite pending for <strong>{inv.email}</strong>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={inv.resends >= 3}
+                  onClick={async () => {
+                    const r = await partnerService.resend(inv.id);
+                    toast(r.ok ? "Invite sent again" : r.error);
+                  }}
+                >
+                  Resend
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => partnerService.cancel(inv.id)}>
+                  Cancel invite
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="text-[15px] text-ink-soft">You haven&apos;t linked a partner.</p>
       )}
-      <LinkButton href="/family" variant="secondary">
-        {p.linked ? "Open family space" : "Invite or manage"}
-      </LinkButton>
+      <div className="flex flex-wrap gap-2">
+        <LinkButton href="/family" variant="secondary">
+          {p.linked ? "Open family space" : "Invite or manage"}
+        </LinkButton>
+        {p.linked && (
+          <Button variant="ghost" onClick={unlink.ask}>
+            Unlink
+          </Button>
+        )}
+      </div>
+      {unlink.ui}
     </Section>
   );
 }

@@ -4,7 +4,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type GroupDto, toGroup } from "@/lib/api/content";
 import { minutesSince, postType, source } from "@/lib/api/enums";
-import { badgesOf, memberFromRef } from "@/lib/api/members";
+import { badgesOf, memberFromRef, withClinician } from "@/lib/api/members";
 import { labelsOf } from "@/lib/api/options";
 import { isApiId, withSampleGroups } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
@@ -36,6 +36,7 @@ export function toPublicPost(v: VisitorPostDto, listed: boolean, group?: Group):
     displayName: v.authorDisplayName,
     treeLevel: v.authorTreeLevel,
     pronouns: v.authorPronouns,
+    credentials: v.authorClinicianCredentials,
   });
   return {
     post: {
@@ -60,7 +61,11 @@ export function toPublicPost(v: VisitorPostDto, listed: boolean, group?: Group):
       commentCount: v.replyCount,
     },
     group: group ?? stubGroup(v.groupId, v.groupName),
-    author: { ...author, badges: badgesOf(v.authorBadge), unavailable: undefined },
+    author: {
+      ...author,
+      badges: withClinician(badgesOf(v.authorBadge), v.authorClinicianCredentials),
+      unavailable: undefined,
+    },
     replies: v.replyCount,
     listed,
   };

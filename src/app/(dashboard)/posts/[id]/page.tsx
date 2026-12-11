@@ -162,14 +162,16 @@ export default function PostPage() {
   const mine = post.authorId === "me";
   const threads = commentsFor(s, post.id, sort);
   const total = commentCount(s, post.id);
+  // The API says (`isClinicianAnswered`); the demo works it out from the comments.
   const clinicianAnswered =
-    post.type === "Question" &&
-    s.comments.some(
-      (c) =>
-        c.postId === post.id &&
-        c.status === "published" &&
-        person(s, c.authorId)?.badges.includes("clinician"),
-    );
+    post.clinicianAnswered ??
+    (post.type === "Question" &&
+      s.comments.some(
+        (c) =>
+          c.postId === post.id &&
+          c.status === "published" &&
+          person(s, c.authorId)?.badges.includes("clinician"),
+      ));
   const deleted = post.status === "deleted";
   const hidden = collapsed(post) && !reveal;
 

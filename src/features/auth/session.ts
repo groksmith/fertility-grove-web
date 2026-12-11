@@ -13,8 +13,10 @@ import {
   registerOptions,
 } from "@/lib/api/options";
 import { queryClient } from "@/lib/api/query-client";
+import { failure } from "@/lib/api/result";
 import { getTokens, hasSession, httpClient, setTokens } from "@/lib/http";
 import { get, type Me, type State, set, signedOut } from "@/lib/mock-server";
+import { notice } from "@/lib/notice";
 import type { Member, SunlightEvent } from "@/types/domain";
 import {
   authApi,
@@ -162,22 +164,20 @@ function mentoringToMe(m: MyMentoring): Partial<Me> {
 function partnerToState(p: MyPartner): State["partner"] {
   const pending = p.invites.find((i) => i.status === "Pending");
   const latest = pending ?? p.invites[0];
+  const toInvite = (i: MyPartner["invites"][number]) => ({
+    id: i.id,
+    email: i.email ?? "",
+    status:
+      i.status === "NotPossible" ? ("expired" as const) : (i.status.toLowerCase() as "pending"),
+    resends: Math.max(0, 3 - i.resendsLeft),
+    daysAgo: daysSince(i.lastSentAt),
+  });
   return {
     linked: p.isLinked,
     firstName: p.partnerFirstName ?? "",
     showsBadge: p.isLinked && p.showLinkedPartner,
-    invite: latest
-      ? {
-          id: latest.id,
-          email: latest.email ?? "",
-          status:
-            latest.status === "NotPossible"
-              ? "expired"
-              : (latest.status.toLowerCase() as "pending"),
-          resends: Math.max(0, 3 - latest.resendsLeft),
-          daysAgo: daysSince(latest.lastSentAt),
-        }
-      : undefined,
+    invite: latest ? toInvite(latest) : undefined,
+    invites: p.invites.filter((i) => i.status === "Pending").map(toInvite),
   };
 }
 
@@ -364,6 +364,9 @@ async function load(): Promise<void> {
       blocked: lists.blocked.map(handleOf),
       joined: open ? mine.map((g: MyGroup) => g.id) : s.joined,
       muted: open ? mine.filter((g) => g.isMuted).map((g) => g.id) : s.muted,
+      myPostCounts: open
+        ? Object.fromEntries(mine.map((g) => [g.id, g.myPostCount]))
+        : s.myPostCounts,
       partner: link ? partnerToState(link) : s.partner,
     };
   });
@@ -387,8 +390,10 @@ export async function startSession(tokens: {
   if (token) {
     try {
       await httpClient.post(`/partner-invites/${encodeURIComponent(token)}/accept`);
-    } catch {
-      /* expired or already linked: the invite page said so; onboarding continues */
+    } catch (error) {
+      // Expired, or one of them is already linked (PRD §7 criterion 11): say so; sign-in goes on.
+      const f = failure(error);
+      if (!f.ok) notice(f.error);
     }
     set((s) => ({ ...s, pendingInvite: undefined }));
   }

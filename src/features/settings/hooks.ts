@@ -2,7 +2,7 @@
    (GET /profile/me/preview), which applies the same visibility rules other members get. */
 
 import { useQuery } from "@tanstack/react-query";
-import { type MySunlight, sunlightHistory } from "@/features/auth";
+import { type MySunlight, meAsMember, sunlightHistory } from "@/features/auth";
 import { type MemberProfileDto, memberFromProfile } from "@/lib/api/members";
 import { PAGE_SIZE, type Paged, useCachedPages } from "@/lib/api/query";
 import { httpClient } from "@/lib/http";
@@ -74,6 +74,15 @@ export function useProfilePreview(enabled: boolean, me: Member) {
     },
     enabled: ready && enabled,
   });
+}
+
+/** Whether the signed-in member is a verified clinician (PRD §9): only they may mark a post,
+    comment or story "Clinician input". GET /profile/me/preview is the one place the API says so;
+    the demo member isn't one. */
+export function useIsClinician(): boolean {
+  const s = useStore();
+  const preview = useProfilePreview(!s.demo, meAsMember(s));
+  return !s.demo && !!preview.data?.badges.includes("clinician");
 }
 
 /** GET /profile/me/sunlight, page by page: the Dashboard's Sunlight history (newest first). */

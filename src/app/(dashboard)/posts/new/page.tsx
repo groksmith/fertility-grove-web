@@ -22,6 +22,7 @@ import { Panel } from "@/components/ui/panel";
 import { POST_TYPE_HELP, POST_TYPES, SOURCES, TOPIC_TAGS } from "@/config/options";
 import { useGroups } from "@/features/groups";
 import { createPostSchema, type PostInput, postService } from "@/features/posts";
+import { useIsClinician } from "@/features/settings";
 import { useStore } from "@/lib/mock-server";
 
 const GUIDELINES = [
@@ -80,7 +81,8 @@ function Composer() {
 
   const group = s.groups.find((g) => g.id === groupId);
   const membersOnly = group?.readAccess === "members-only";
-  const clinician = false; // the demo member is not a verified clinician
+  // Only a verified clinician may pick "Clinician input" (PRD §9).
+  const clinician = useIsClinician();
   const sources = SOURCES.filter((x) => x !== "Clinician input" || clinician);
 
   if (joinedGroups.length === 0) {

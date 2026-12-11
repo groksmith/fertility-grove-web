@@ -153,6 +153,8 @@ export interface State {
   /** Onboarding screen 5: the community the API suggests from the answers so far
       (GET /onboarding `suggestedCommunityId`). */
   suggestedCommunity?: CommunityId;
+  /** GET /profile/me/groups `myPostCount`, by group id: the Dashboard's "N posts from you". */
+  myPostCounts?: Record<string, number>;
   me: Me;
   members: Member[];
   following: string[];
@@ -197,6 +199,8 @@ export interface State {
     firstName: string;
     showsBadge: boolean;
     invite?: PartnerInvite;
+    /** Every pending invite (GET /profile/me/partner returns up to 10); `invite` is the latest. */
+    invites?: PartnerInvite[];
     notice?: string;
   };
   family: { items: FamilyItem[]; notes: FamilyNote[]; activity: FamilyActivity[] };

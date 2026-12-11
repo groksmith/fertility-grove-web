@@ -29,21 +29,22 @@ export const partnerService = {
       return failure(error);
     }
   },
-  /** POST /profile/me/partner/invites/{id}/resend (3 resends at most). */
-  async resend(): Promise<Result> {
+  /** POST /profile/me/partner/invites/{id}/resend (3 resends at most): the one given, else the
+      latest. */
+  async resend(id?: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.resend());
-    const inv = get().partner.invite;
-    if (!inv?.id) return fail("There's no invite to resend.");
-    const r = await attempt(() => partnerApi.resend(inv.id ?? ""));
+    const target = id ?? get().partner.invite?.id;
+    if (!target) return fail("There's no invite to resend.");
+    const r = await attempt(() => partnerApi.resend(target));
     if (r.ok) await loadSession();
     return r;
   },
-  /** DELETE /profile/me/partner/invites/{id}. */
-  async cancel(): Promise<Result> {
+  /** DELETE /profile/me/partner/invites/{id}: the one given, else the latest. */
+  async cancel(id?: string): Promise<Result> {
     if (isDemo()) return demoResult(demo.cancel());
-    const inv = get().partner.invite;
-    if (!inv?.id) return ok();
-    const r = await attempt(() => partnerApi.cancel(inv.id ?? ""));
+    const target = id ?? get().partner.invite?.id;
+    if (!target) return ok();
+    const r = await attempt(() => partnerApi.cancel(target));
     if (r.ok) await loadSession();
     else notice(r.error);
     return r;

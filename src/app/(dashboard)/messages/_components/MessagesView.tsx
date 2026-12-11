@@ -223,7 +223,8 @@ function Bubble({ convId, m, other }: { convId: string; m: Message; other: Membe
     defaultValues: { body: m.body },
     shouldFocusError: false,
   });
-  const editable = mine && !m.deleted && m.minutesAgo <= 15;
+  // The API says (`canEdit`); the demo keeps the PRD's 15 minutes itself.
+  const editable = mine && !m.deleted && (m.canEdit ?? m.minutesAgo <= 15);
   return (
     <li
       className={`flex flex-col ${mine ? "items-end" : "items-start"} ${m.minutesAgo === 0 ? "rise" : ""}`}
@@ -556,11 +557,13 @@ function Thread({ conv, s, attachId }: { conv: Conversation; s: State; attachId:
         disabled={
           unavailable
             ? MSG.cantReceive
-            : conv.request === "incoming"
-              ? "Accept the request to reply."
-              : conv.request === "outgoing"
-                ? `You can send more once ${name} accepts your message request.`
-                : undefined
+            : conv.canReply === false
+              ? `${name} isn't taking messages.`
+              : conv.request === "incoming"
+                ? "Accept the request to reply."
+                : conv.request === "outgoing"
+                  ? `You can send more once ${name} accepts your message request.`
+                  : undefined
         }
       />
       <ReportDialog

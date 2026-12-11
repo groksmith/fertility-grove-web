@@ -73,7 +73,11 @@ export function toNotification(n: NotificationDto): Notification {
     PartnerLinked: ["partner", `You're now linked with ${actor}`, "/family"],
     PartnerUnlinked: ["partner", `${actor} unlinked your accounts`, "/settings#partner"],
     PartnerInviteExpired: ["partner", "Your partner invite expired", "/family"],
-    PartnerInviteNotPossible: ["partner", "Your partner invite couldn't be accepted", "/family"],
+    PartnerInviteNotPossible: [
+      "partner",
+      "Your invite couldn't be accepted because this person is already linked to a partner.",
+      "/family",
+    ],
     PartnerBlockedYou: [
       "partner",
       "Your partner blocked you. Your accounts are no longer linked.",
@@ -102,6 +106,7 @@ export function toNotification(n: NotificationDto): Notification {
     minutesAgo: minutesSince(n.createdAt),
     read: n.isRead,
     actorId: n.actorHandle ?? undefined,
+    source: n.kind,
   };
 }
 

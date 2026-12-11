@@ -15,6 +15,7 @@ import { ChipSelect } from "@/components/ui/chip-select";
 import { Choices } from "@/components/ui/choices";
 import { Panel } from "@/components/ui/panel";
 import { DIAGNOSES, SOURCES, STORY_TYPES, WHAT_HELPED } from "@/config/options";
+import { useIsClinician } from "@/features/settings";
 import { type CreateStoryInput, createStorySchema } from "@/features/stories";
 import type { Result } from "@/lib/api/result";
 import { useStore } from "@/lib/mock-server";
@@ -41,6 +42,8 @@ export function StoryForm({
   onSaved: () => void;
 }) {
   const me = useStore((s) => s.me);
+  // Only a verified clinician may mark a story "Clinician input" (PRD §9).
+  const clinician = useIsClinician();
   const [done, setDone] = useState(false);
   // One form-level message, set on Publish and replaced (or cleared) by the next Publish.
   const form = useForm({
@@ -185,7 +188,7 @@ export function StoryForm({
             kind="select"
             options={[
               { value: "", label: "Choose a source" },
-              ...SOURCES.filter((x) => x !== "Clinician input").map((x) => ({
+              ...SOURCES.filter((x) => x !== "Clinician input" || clinician).map((x) => ({
                 value: x,
                 label: x,
               })),

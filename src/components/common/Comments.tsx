@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { SOURCES } from "@/config/options";
 import { displayName, person } from "@/features/auth";
 import { allowsDownvote, collapsed, commentSchema, postService } from "@/features/posts";
+import { useIsClinician } from "@/features/settings";
 import { socialService } from "@/features/social";
 import { timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
@@ -39,6 +40,8 @@ export function CommentComposer({
   // The error shows on a refused submit and stays until a reply is posted (a later submit the
   // service turns down keeps it); nothing takes focus.
   const [error, setError] = useState<string>();
+  // Only a verified clinician may mark a reply "Clinician input" (PRD §9).
+  const clinician = useIsClinician();
   const form = useForm({
     resolver: zodResolver(commentSchema),
     defaultValues: { body: "", source: "" as const },
@@ -100,7 +103,7 @@ export function CommentComposer({
                 className="h-10 text-[14px]"
               >
                 <option value="">No source</option>
-                {SOURCES.filter((x) => x !== "Clinician input").map((x) => (
+                {SOURCES.filter((x) => x !== "Clinician input" || clinician).map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </Select>

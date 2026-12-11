@@ -48,6 +48,8 @@ export interface VisitorPostDto {
   authorTreeLevel: string;
   authorPronouns: string | null;
   authorBadge: string | null;
+  /** Set when the author is a verified clinician. */
+  authorClinicianCredentials?: string | null;
   score: number;
   replyCount: number;
   isEdited: boolean;

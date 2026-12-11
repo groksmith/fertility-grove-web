@@ -43,9 +43,7 @@ test("screen 8 reads first with the API's reasons and its Guide starters, and se
   await expect(page.getByRole("heading", { name: "Read first" })).toBeVisible();
   const readFirst = page.getByRole("region", { name: "Read first" });
   await expect(readFirst.getByText(/^Matched on endometriosis/)).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "What does my AMH number mean?" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "What does my AMH number mean?" })).toBeVisible();
   await expect(page.getByLabel("Personal note")).toBeVisible();
 });
 
