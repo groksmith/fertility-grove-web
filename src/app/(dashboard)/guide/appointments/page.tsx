@@ -139,7 +139,7 @@ export default function AppointmentsPage() {
               <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> A list uses{" "}
-                  {cost}.
+                  {cost}. Free credits refill on {formatDate(settings.refill)}.
                 </span>
                 <LinkButton href="/credits" size="sm">
                   Buy credits

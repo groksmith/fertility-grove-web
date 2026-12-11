@@ -329,6 +329,15 @@ async function load(): Promise<void> {
       joinedDaysAgo: daysSince(user.createdAt),
       signupDay: new Date(user.createdAt).getDate(),
       sunlight: sun?.sunlight ?? prev.sunlight,
+      nextLevel: sun
+        ? sun.nextLevel && sun.sunlightForNextLevel != null
+          ? {
+              level: treeLevel(sun.nextLevel),
+              at: sun.sunlightForNextLevel,
+              progress: sun.progressToNextLevel,
+            }
+          : null
+        : prev.nextLevel,
       level: sun ? treeLevel(sun.level) : prev.level,
       history: sun ? sunlightHistory(sun) : prev.history,
       inviteCode: value(invite)?.code ?? prev.inviteCode,
@@ -345,6 +354,7 @@ async function load(): Promise<void> {
       terms: { mustAccept, version: user.termsVersion ?? "" },
       pendingEmail: user.pendingEmail ?? undefined,
       invitedBy: onb?.isLinkedPartner ? s.invitedBy || "your partner" : undefined,
+      suggestedCommunity: communityKey(onb?.suggestedCommunityId) || undefined,
       me,
       // A level reached since the last visit is celebrated once.
       pendingLevelUp: !fresh && s.me.level !== level && sun ? level : s.pendingLevelUp,

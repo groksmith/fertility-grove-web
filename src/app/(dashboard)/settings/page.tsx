@@ -69,6 +69,7 @@ import {
   settingsService,
 } from "@/features/settings";
 import { socialService } from "@/features/social";
+import { communityInfo, hasOption, isOption, OPTION, optionLabels } from "@/lib/api/options";
 import { plural } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
@@ -365,7 +366,7 @@ function Journey({ s }: { s: State }) {
   const [nextDate, setNextDate] = useState(me.nextDate);
   const [other, setOther] = useState(me.otherDiagnosis);
   const [otherError, setOtherError] = useState<string>();
-  const treating = stages.includes("Pursuing treatment");
+  const treating = hasOption(stages, OPTION.pursuingTreatment);
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const dirty =
     me.healthConsent &&
@@ -374,14 +375,14 @@ function Journey({ s }: { s: State }) {
       !same(dx, me.diagnoses) ||
       !same(paths, me.paths) ||
       (treating && nextDate !== me.nextDate) ||
-      (dx.includes("Other") && other !== me.otherDiagnosis));
+      (hasOption(dx, OPTION.other) && other !== me.otherDiagnosis));
   // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
   const save = async () => {
     if (!stages.length) {
       toast(MSG.selectOne);
       return false;
     }
-    if (dx.includes("Other") && !other.trim()) {
+    if (hasOption(dx, OPTION.other) && !other.trim()) {
       setOtherError(MSG.otherDiagnosis);
       return false;
     }
@@ -391,7 +392,7 @@ function Journey({ s }: { s: State }) {
       treatments: treating ? treat : [],
       nextDate: treating ? nextDate : "",
       diagnoses: dx,
-      otherDiagnosis: dx.includes("Other") ? other.trim() : "",
+      otherDiagnosis: hasOption(dx, OPTION.other) ? other.trim() : "",
       paths,
     });
     if (!r.ok) {
@@ -435,7 +436,7 @@ function Journey({ s }: { s: State }) {
     >
       <Choices
         legend="Where are you in your journey?"
-        options={JOURNEY_STAGES}
+        options={optionLabels("journeyStage", JOURNEY_STAGES)}
         value={stages}
         onChange={setStages}
         multi
@@ -445,7 +446,7 @@ function Journey({ s }: { s: State }) {
         <>
           <Choices
             legend="Which treatment"
-            options={TREATMENTS}
+            options={optionLabels("treatment", TREATMENTS)}
             value={treat}
             onChange={setTreat}
             multi
@@ -463,20 +464,20 @@ function Journey({ s }: { s: State }) {
       )}
       <Choices
         legend="Diagnosis"
-        options={DIAGNOSES}
+        options={optionLabels("diagnosis", DIAGNOSES)}
         value={dx}
         onChange={setDx}
         multi
         columns={2}
       />
-      {dx.includes("Other") && (
+      {hasOption(dx, OPTION.other) && (
         <Field label="Other diagnosis" error={otherError} className="max-w-md">
           <Input value={other} maxLength={100} onChange={(e) => setOther(e.target.value)} />
         </Field>
       )}
       <Choices
         legend="Path to parenthood"
-        options={PATHS}
+        options={optionLabels("pathToParenthood", PATHS)}
         value={paths}
         onChange={setPaths}
         multi
@@ -497,7 +498,7 @@ function AboutYou({ s }: { s: State }) {
   const [ageRange, setAgeRange] = useState(me.ageRange);
   const [zip, setZip] = useState(me.zip);
   const [errs, setErrs] = useState<{ gender?: string; genderSelf?: string; zip?: string }>({});
-  const self = gender === "Prefer to self-describe";
+  const self = isOption(gender, OPTION.selfDescribe);
   const dirty =
     gender !== me.gender ||
     (self && genderSelf !== me.genderSelf) ||
@@ -534,7 +535,7 @@ function AboutYou({ s }: { s: State }) {
     >
       <Choices
         legend="Gender identity"
-        options={GENDERS}
+        options={optionLabels("genderIdentity", GENDERS)}
         value={gender ? [gender] : []}
         onChange={([g]) => setGender(g ?? "")}
         error={errs.gender}
@@ -553,7 +554,7 @@ function AboutYou({ s }: { s: State }) {
         <Field label="Age range" optional hint="Never shown.">
           <Select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
             <option value="">Choose</option>
-            {AGE_RANGES.map((a) => (
+            {optionLabels("ageRange", AGE_RANGES).map((a) => (
               <option key={a}>{a}</option>
             ))}
           </Select>
@@ -580,10 +581,10 @@ function AboutYou({ s }: { s: State }) {
 
 /* Your community (PRD §5, §8): switch between the two at any time. */
 function Community({ s }: { s: State }) {
-  const names = {
-    womens: COMMUNITIES.womens.name,
-    partners: COMMUNITIES.partners.name,
-  } as const;
+  // The names and descriptions the admins gave the two communities (GET /onboarding/options).
+  const womens = communityInfo("womens", COMMUNITIES.womens);
+  const partners = communityInfo("partners", COMMUNITIES.partners);
+  const names = { womens: womens.name, partners: partners.name } as const;
   const current = s.me.community ? names[s.me.community] : "";
   const [pick, setPick] = useState<string>(current);
   // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
@@ -614,13 +615,7 @@ function Community({ s }: { s: State }) {
         value={pick ? [pick] : []}
         onChange={([c]) => setPick(c ?? "")}
         columns={1}
-        hint={
-          pick === names.partners
-            ? COMMUNITIES.partners.blurb
-            : pick
-              ? COMMUNITIES.womens.blurb
-              : undefined
-        }
+        hint={pick === names.partners ? partners.blurb : pick ? womens.blurb : undefined}
       />
       <Button onClick={save}>Save community</Button>
       {guard.ui}
@@ -664,14 +659,14 @@ function LookingFor({ s }: { s: State }) {
       <Choices
         legend="I'm looking for"
         multi
-        options={LOOKING_FOR}
+        options={optionLabels("lookingFor", LOOKING_FOR)}
         value={looking}
         onChange={setLooking}
         error={error}
       />
       <Choices
         legend="How I like to connect"
-        options={CONNECT_STYLES}
+        options={optionLabels("connectPreference", CONNECT_STYLES)}
         value={style ? [style] : []}
         onChange={([c]) => setStyle(c ?? "")}
         hint="Optional."
@@ -1130,7 +1125,10 @@ const GROUPS: { heading: string; items: Item[] }[] = [
         id: "community",
         label: "Your community",
         Icon: Trees,
-        status: (s) => (s.me.community ? COMMUNITIES[s.me.community].name : "Not chosen"),
+        status: (s) =>
+          s.me.community
+            ? communityInfo(s.me.community, COMMUNITIES[s.me.community]).name
+            : "Not chosen",
       },
       {
         id: "looking",

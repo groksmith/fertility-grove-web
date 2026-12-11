@@ -19,11 +19,11 @@ import { Spot } from "@/components/art/Scenes";
 import { TreeArt } from "@/components/art/Tree";
 import { Name, Person } from "@/components/common/Person";
 import { PostCard } from "@/components/common/PostCard";
+import { ProfileView } from "@/components/common/ProfileView";
 import { ReferFriend } from "@/components/common/ReferFriend";
 import {
   Avatar,
   AvatarPicker,
-  BadgeChip,
   EmptyState,
   FormField,
   HueSwatches,
@@ -70,12 +70,13 @@ import { socialService } from "@/features/social";
 import { minutesSince } from "@/lib/api/enums";
 import { memberFromRef } from "@/lib/api/members";
 import { appealOutcome } from "@/lib/api/moderation";
+import { isOption, OPTION, optionLabels } from "@/lib/api/options";
 import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural, timeAgo } from "@/lib/format";
-import { type Result, type State, useStore } from "@/lib/mock-server";
+import { isDemo, type Result, type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
-import { LEVELS, levelIndex, nextLevel, progress } from "@/lib/rules/sunlight";
-import { checks, MSG } from "@/lib/rules/validation";
+import { LEVELS, levelIndex, towardNext } from "@/lib/rules/sunlight";
+import { checks, MSG, TAKEN_HANDLES } from "@/lib/rules/validation";
 import type { AppealStatus, MentorRequestStatus, Post } from "@/types/domain";
 
 const TABS = ["overview", "posts", "replies", "groups", "saved"] as const;
@@ -102,8 +103,9 @@ function mine(s: State) {
 
 function TreeHero() {
   const me = useStore((s) => s.me);
-  const next = nextLevel(me.level);
-  const pct = Math.round(progress(me.level, me.sunlight) * 100);
+  // GET /profile/me/sunlight's thresholds when known (an admin may change them).
+  const next = towardNext(me.level, me.sunlight, me.nextLevel);
+  const pct = Math.round((next?.progress ?? 1) * 100);
   return (
     <Panel className="overflow-hidden">
       <div className="grid grid-cols-1 items-end gap-0 border-b border-line bg-white sm:grid-cols-[auto_1fr]">
@@ -132,8 +134,10 @@ function TreeHero() {
                 <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
               </div>
               <p className="mt-2 text-[14px] text-ink-soft">
-                <span className="tabular">{(next.at - me.sunlight).toLocaleString()}</span> more
-                Sunlight to {next.level}
+                <span className="tabular">
+                  {Math.max(0, next.at - me.sunlight).toLocaleString()}
+                </span>{" "}
+                more Sunlight to {next.level}
                 {next.level === "Blossom Tree" && ", when mentoring opens"}
               </p>
             </>
@@ -221,42 +225,21 @@ function PublicPreview() {
   const s = useStore();
   const local = meAsMember(s);
   // GET /profile/me/preview applies the visibility rules others get; the local copy shows meanwhile.
+  // The same view as a profile page, without the actions; the posts list waits for Jira FG-57.
   const me = useProfilePreview(true, local).data ?? local;
   return (
-    <Panel className="p-5 ring-1 ring-line-strong sm:p-7">
-      <p className="mb-4 rounded-[10px] bg-raised px-3 py-2 text-[13px] font-semibold text-ink">
-        This is how other members see your profile.
-      </p>
-      <div className="flex items-start gap-4">
-        <Avatar member={me} size={64} />
-        <div>
-          <p className="serif text-[30px] leading-tight">{displayName(me)}</p>
-          <p className="text-[14px] text-muted">
-            {me.pronouns && <>{me.pronouns} · </>}
-            {me.level} · <span className="tabular">{(me.sunlight ?? 0).toLocaleString()}</span>{" "}
-            Sunlight · <span className="tabular">{me.followers}</span> followers
-          </p>
-          {me.badges.length > 0 && (
-            <div className="mt-2 flex gap-1.5">
-              {me.badges.map((b) => (
-                <BadgeChip key={b} badge={b} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      {me.aboutMe && <p className="mt-4 text-[15px] leading-relaxed">{me.aboutMe}</p>}
-      {me.myStory && <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{me.myStory}</p>}
-      {me.shareJourney && me.diagnoses.length > 0 ? (
-        <p className="mt-3 text-[14px]">
-          <span className="text-muted">Journey:</span> {[...me.diagnoses, ...me.stages].join(", ")}
+    <ProfileView
+      member={me}
+      nameAs="h2"
+      columns={false}
+      banner={
+        <p className="mb-4 rounded-[10px] bg-raised px-3 py-2 text-[13px] font-semibold text-ink">
+          This is how other members see your profile.{" "}
+          {!me.shareJourney && "Your diagnosis, stage and path are hidden. "}
+          Age range, ZIP and gender are never shown.
         </p>
-      ) : (
-        <p className="mt-3 text-[13px] text-muted">
-          Your diagnosis, stage and path are hidden. Age range, ZIP and gender are never shown.
-        </p>
-      )}
-    </Panel>
+      }
+    />
   );
 }
 
@@ -337,7 +320,7 @@ function EditProfile({ onDone }: { onDone: () => void }) {
       avatarHue: v.avatarHue,
       avatarPreset: v.avatarPreset,
       pronouns: v.pronouns,
-      pronounsSelf: v.pronouns === "Prefer to self-describe" ? v.pronounsSelf.trim() : "",
+      pronounsSelf: isOption(v.pronouns, OPTION.selfDescribe) ? v.pronounsSelf.trim() : "",
       aboutMe: v.aboutMe.trim(),
       myStory: v.myStory.trim(),
     });
@@ -393,7 +376,12 @@ function EditProfile({ onDone }: { onDone: () => void }) {
           render={({ field }) => (
             <Field
               label="Handle"
-              error={handleError ?? (handle !== me.handle ? checks.handle(handle) : undefined)}
+              error={
+                handleError ??
+                (handle !== me.handle
+                  ? checks.handle(handle, isDemo() ? TAKEN_HANDLES : [])
+                  : undefined)
+              }
               hint={
                 me.previousHandle
                   ? `You can switch back to @${me.previousHandle} within 14 days of changing it.`
@@ -466,10 +454,10 @@ function EditProfile({ onDone }: { onDone: () => void }) {
             optional
             options={[
               { value: "", label: "Not set" },
-              ...PRONOUNS.map((p) => ({ value: p, label: p })),
+              ...optionLabels("pronouns", PRONOUNS).map((p) => ({ value: p, label: p })),
             ]}
           />
-          {pronouns === "Prefer to self-describe" && (
+          {isOption(pronouns, OPTION.selfDescribe) && (
             <FormField form={form} name="pronounsSelf" label="Your pronouns" maxLength={30} />
           )}
         </div>
@@ -1015,12 +1003,12 @@ function RepliesTab() {
       <ul className="space-y-3">
         {replies.map((c) => {
           const post = s.posts.find((p) => p.id === c.postId);
-          const group = s.groups.find((g) => g.id === post?.groupId);
+          const groupName = c.groupName ?? s.groups.find((g) => g.id === post?.groupId)?.name;
           return (
             <li key={c.id}>
               <Panel className="p-5">
                 <p className="text-[13px] text-muted">
-                  {group ? <>{group.name} · </> : null}
+                  {groupName ? <>In {groupName} · </> : null}
                   {ago(c.minutesAgo)}
                   {c.status === "held" && " · Only you can see this for now"}
                 </p>

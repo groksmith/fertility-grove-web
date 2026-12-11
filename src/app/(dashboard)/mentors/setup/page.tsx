@@ -21,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { DIAGNOSES, JOURNEY_STAGES, PATHS, TREATMENTS } from "@/config/options";
 import { type MentorSetupInput, mentorService, mentorSetupSchema } from "@/features/mentors";
 import { useStore } from "@/lib/mock-server";
-import { canMentor, progress } from "@/lib/rules/sunlight";
+import { canMentor, towardNext } from "@/lib/rules/sunlight";
 
 const HELP_OPTIONS: string[] = Array.from(
   new Set<string>([
@@ -87,8 +87,17 @@ export default function MentorSetupPage() {
   const guard = useUnsavedGuard({ dirty, onSave: commit });
 
   if (!eligible) {
+    // Toward Blossom Tree: the API's progress when that's the next level, else the PRD's 750.
+    const next = towardNext(me.level, me.sunlight, me.nextLevel);
     const pct = Math.round(
-      (me.level === "Tree" ? progress(me.level, me.sunlight) : me.sunlight / 750) * 100,
+      Math.min(
+        1,
+        next?.level === "Blossom Tree"
+          ? me.level === "Tree"
+            ? next.progress
+            : me.sunlight / next.at
+          : me.sunlight / 750,
+      ) * 100,
     );
     return (
       <>
@@ -178,15 +187,21 @@ export default function MentorSetupPage() {
               )}
             />
             {me.healthConsent && profileHelps.length > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  form.setValue("helpsWith", Array.from(new Set([...helps, ...profileHelps])))
-                }
-                className="mt-3 text-[14px] font-semibold text-accent hover:underline"
-              >
-                Fill from my profile
-              </button>
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    form.setValue("helpsWith", Array.from(new Set([...helps, ...profileHelps])))
+                  }
+                  className="inline-flex min-h-11 items-center text-[14px] font-semibold text-accent hover:underline md:min-h-0"
+                >
+                  Fill from my profile
+                </button>
+                {/* PRD §12: what's filled in here is shown to members on the mentor profile. */}
+                <p className="mt-1 text-[13px] text-muted">
+                  Members will see this list on your mentor profile.
+                </p>
+              </div>
             )}
           </div>
           <Controller

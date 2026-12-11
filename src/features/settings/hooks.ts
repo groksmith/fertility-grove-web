@@ -3,28 +3,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { type MySunlight, sunlightHistory } from "@/features/auth";
-import { badgesOf, memberFromRef } from "@/lib/api/members";
-import { labelsOf, pronounsText } from "@/lib/api/options";
+import { type MemberProfileDto, memberFromProfile } from "@/lib/api/members";
 import { PAGE_SIZE, type Paged, useCachedPages } from "@/lib/api/query";
 import { httpClient } from "@/lib/http";
 import { useStore } from "@/lib/mock-server";
 import type { Member } from "@/types/domain";
-
-interface PreviewDto {
-  handle: string | null;
-  displayName: string | null;
-  pronouns: string | null;
-  avatarCode: string | null;
-  aboutMe: string | null;
-  myStory: string | null;
-  journeyStages: string[];
-  diagnoses: string[];
-  paths: string[];
-  followerCount: number;
-  treeLevel: string;
-  mentor: { badge: string | null } | null;
-  showsPartnerBadge: boolean;
-}
 
 export interface DashboardCounts {
   posts: number;
@@ -85,34 +68,9 @@ export function useProfilePreview(enabled: boolean, me: Member) {
   return useQuery({
     queryKey: ["profile", "preview"],
     queryFn: async (): Promise<Member> => {
-      const d = await httpClient.get<PreviewDto>("/profile/me/preview");
-      const base = memberFromRef({
-        handle: d.handle,
-        displayName: d.displayName,
-        avatarCode: d.avatarCode,
-        treeLevel: d.treeLevel,
-        pronouns: pronounsText(d.pronouns),
-      });
-      const stages = labelsOf(d.journeyStages);
-      const diagnoses = labelsOf(d.diagnoses);
-      const paths = labelsOf(d.paths);
-      return {
-        ...me,
-        ...base,
-        id: "me",
-        sunlight: me.sunlight,
-        aboutMe: d.aboutMe ?? undefined,
-        myStory: d.myStory ?? undefined,
-        stages,
-        diagnoses,
-        paths,
-        shareJourney: stages.length + diagnoses.length + paths.length > 0,
-        followers: d.followerCount,
-        badges: [
-          ...badgesOf(d.mentor?.badge),
-          ...(d.showsPartnerBadge ? (["partner"] as const) : []),
-        ],
-      };
+      // The same view model as GET /members/{handle}, with the rules others get applied.
+      const d = await httpClient.get<MemberProfileDto>("/profile/me/preview");
+      return { ...memberFromProfile(d, me), id: "me", sunlight: me.sunlight };
     },
     enabled: ready && enabled,
   });

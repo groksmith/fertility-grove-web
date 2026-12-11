@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import { CREDITS } from "@/config/options";
-import { levelFor } from "@/lib/rules/sunlight";
+import { levelFor, type NextLevel } from "@/lib/rules/sunlight";
 import type {
   AccountStatus,
   AppealStatus,
@@ -91,6 +91,9 @@ export interface Me {
     pauseAll: boolean;
   };
   sunlight: number;
+  /** GET /profile/me/sunlight: the next level, its threshold and progress (null at the top);
+      unset until it answers, when the PRD's thresholds stand in. */
+  nextLevel?: NextLevel | null;
   level: TreeLevel;
   history: SunlightEvent[];
   founding: boolean;
@@ -147,6 +150,9 @@ export interface State {
   linkExpired: boolean;
   /** Set when arriving through a partner invite: onboarding presets apply. */
   invitedBy?: string;
+  /** Onboarding screen 5: the community the API suggests from the answers so far
+      (GET /onboarding `suggestedCommunityId`). */
+  suggestedCommunity?: CommunityId;
   me: Me;
   members: Member[];
   following: string[];

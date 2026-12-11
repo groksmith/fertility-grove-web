@@ -4,7 +4,7 @@
 
 import type { Badge, Hue, Member } from "@/types/domain";
 import { treeLevel } from "./enums";
-import { listCodes } from "./options";
+import { labelsOf, listCodes, pronounsText } from "./options";
 
 const HUES: readonly Hue[] = ["green", "coral", "yellow", "blue", "pink", "purple"];
 
@@ -162,4 +162,82 @@ export function mergeMembers(cache: Member[], refs: MemberRef[]): Member[] {
     byId.set(patch.id, had ? { ...had, ...patch } : memberFromRef(ref));
   }
   return [...byId.values()];
+}
+
+/* -------------------------------------------------------------- Profiles */
+
+/** A member's profile as GET /members/{handle} and GET /profile/me/preview answer it (the same
+    view model: the preview is what others see). */
+export interface MemberProfileDto {
+  handle: string | null;
+  displayName: string | null;
+  pronouns: string | null;
+  avatarCode: string | null;
+  aboutMe: string | null;
+  myStory: string | null;
+  journeyStages: string[];
+  diagnoses: string[];
+  paths: string[];
+  followerCount: number;
+  followingCount: number;
+  isFollowing: boolean;
+  treeLevel: string;
+  isMe: boolean;
+  canMessage: boolean;
+  mentor: {
+    badge: string | null;
+    bio: string | null;
+    helpsWith: string[];
+    isTakingRequests: boolean;
+    canRequest: boolean;
+  } | null;
+  showsPartnerBadge: boolean;
+  /** Set only on the Fertility Grove Support account (PRD §6, the team badge). */
+  teamBadge?: string | null;
+}
+
+/** The profile as the screens' `Member`, over what the cache already knew of them (`had`). */
+export function memberFromProfile(d: MemberProfileDto, had?: Member): Member {
+  const base = memberFromRef({
+    handle: d.handle ?? "",
+    displayName: d.displayName,
+    avatarCode: d.avatarCode,
+    treeLevel: d.treeLevel,
+    pronouns: pronounsText(d.pronouns),
+  });
+  const stages = labelsOf(d.journeyStages);
+  const diagnoses = labelsOf(d.diagnoses);
+  const paths = labelsOf(d.paths);
+  return {
+    ...(had ?? base),
+    ...base,
+    apiId: had?.apiId,
+    aboutMe: d.aboutMe ?? undefined,
+    myStory: d.myStory ?? undefined,
+    stages,
+    diagnoses,
+    paths,
+    shareJourney: stages.length + diagnoses.length + paths.length > 0,
+    followers: d.followerCount,
+    followingCount: d.followingCount,
+    badges: [
+      ...(d.teamBadge ? (["team"] as const) : []),
+      ...badgesOf(d.mentor?.badge),
+      ...(d.showsPartnerBadge ? (["partner"] as const) : []),
+    ],
+    canMessage: d.canMessage,
+    canRequestMentor: d.mentor?.canRequest,
+    mentor: d.mentor
+      ? {
+          bio: d.mentor.bio ?? "",
+          helpsWith: labelsOf(d.mentor.helpsWith),
+          // The API only says whether they take requests; full or paused reads as not.
+          capacity: 1,
+          activeMentees: d.mentor.isTakingRequests ? 0 : 1,
+          waiting: 0,
+          paused: !d.mentor.isTakingRequests,
+          placesUnknown: true,
+        }
+      : undefined,
+  };
 }

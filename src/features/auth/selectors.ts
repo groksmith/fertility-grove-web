@@ -1,6 +1,7 @@
 /* Derived views the screens read: pure functions of the mock server's state. Display identity follows PRD §6: a handle by default, or first name plus last initial
    ("Annie M."), never a hidden name. */
 
+import { isOption, OPTION } from "@/lib/api/options";
 import type { State } from "@/lib/mock-server";
 import type { Journey } from "@/lib/rules/matching";
 import type { Member } from "@/types/domain";
@@ -14,8 +15,8 @@ export function meAsMember(s: State): Member {
     lastInitial: (m.lastName || " ").charAt(0).trim(),
     showRealName: m.showRealName,
     pronouns:
-      m.pronouns && m.pronouns !== "Prefer not to say"
-        ? m.pronouns === "Prefer to self-describe"
+      m.pronouns && !isOption(m.pronouns, OPTION.preferNotToSay)
+        ? isOption(m.pronouns, OPTION.selfDescribe)
           ? m.pronounsSelf
           : m.pronouns
         : undefined,

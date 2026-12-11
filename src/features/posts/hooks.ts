@@ -141,6 +141,7 @@ export function useMyContent() {
         edited: r.isEdited || undefined,
         status: contentStatus(r.status),
         removalActionId: r.removalActionId ?? undefined,
+        groupName: r.groupName ?? undefined,
       }));
       // A reply's post may not be cached: a stub carries its title and group for the row.
       const stubs: Post[] = d.replies

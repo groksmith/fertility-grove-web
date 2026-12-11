@@ -43,6 +43,8 @@ export interface Member {
   stages: string[];
   paths: string[];
   followers: number;
+  /** How many members they follow (GET /members/{handle} `followingCount`), when known. */
+  followingCount?: number;
   messagePolicy: MessagePolicy;
   suggestMe: boolean;
   /** Only for clinicians. */
@@ -127,6 +129,8 @@ export type Vote = 1 | -1 | 0;
 export type ContentStatus = "published" | "held" | "removed" | "deleted";
 
 export interface Comment {
+  /** The post's group, as the member's own replies list names it (GET /profile/me/replies). */
+  groupName?: string;
   id: string;
   postId: string;
   authorId: string;

@@ -11,7 +11,7 @@ import { GroupCover } from "@/components/art/Brand";
 import { TreeArt } from "@/components/art/Tree";
 import { Person } from "@/components/common/Person";
 import { PostCard } from "@/components/common/PostCard";
-import { AvatarPicker, EmptyState, MoreOnScroll, SampleTag } from "@/components/shared";
+import { AVATARS, AvatarPicker, EmptyState, MoreOnScroll, SampleTag } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,8 +26,10 @@ import { useNotifications } from "@/features/notifications";
 import { feed, useFeed, useFollowingFeed } from "@/features/posts";
 import { profileCompletion, settingsService } from "@/features/settings";
 import { peopleMatches, socialService, usePeerMatches } from "@/features/social";
+import { codeOf, codesOf, listCodes } from "@/lib/api/options";
 import { type State, useStore } from "@/lib/mock-server";
-import { nextLevel, progress } from "@/lib/rules/sunlight";
+import { blockOrder } from "@/lib/rules/personalise";
+import { towardNext } from "@/lib/rules/sunlight";
 
 type Sort = "newest" | "top" | "discussed";
 
@@ -46,8 +48,9 @@ function finding(s: State) {
 
 function TreeCard() {
   const me = useStore((s) => s.me);
-  const next = nextLevel(me.level);
-  const pct = Math.round(progress(me.level, me.sunlight) * 100);
+  // GET /profile/me/sunlight's thresholds when known (an admin may change them).
+  const next = towardNext(me.level, me.sunlight, me.nextLevel);
+  const pct = Math.round((next?.progress ?? 1) * 100);
   return (
     <Panel className="overflow-hidden">
       <div className="flex items-end gap-4 border-b border-line bg-white px-5 pt-4">
@@ -77,8 +80,8 @@ function TreeCard() {
               <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-2 text-[13px] text-muted">
-              <span className="tabular">{(next.at - me.sunlight).toLocaleString()}</span> more to{" "}
-              {next.level}
+              <span className="tabular">{Math.max(0, next.at - me.sunlight).toLocaleString()}</span>{" "}
+              more to {next.level}
               {next.level === "Blossom Tree" && ", when mentoring opens"}
             </p>
           </>
@@ -223,6 +226,8 @@ function ProfileCard() {
   const gaps = missingProfileItems.flatMap((key) => (GAP[key] ? [{ key, ...GAP[key] }] : []));
   // No avatar yet: offer the first six right here, one tap to wear one.
   const needsAvatar = gaps.some((g) => g.key === "photo");
+  // The avatars the admins offer (GET /onboarding/options `avatar`), at most the ones we have art for.
+  const avatarCount = Math.min(listCodes("avatar").length || AVATARS.length, AVATARS.length);
   return (
     <Panel className="flex flex-wrap items-center gap-4 p-5">
       <div className="min-w-0 flex-1">
@@ -249,7 +254,7 @@ function ProfileCard() {
                 href="/dashboard?edit=1"
                 className="text-[14px] font-semibold text-accent underline underline-offset-2"
               >
-                See all 12
+                See all {avatarCount}
               </Link>
             </div>
           </fieldset>
@@ -386,8 +391,18 @@ export default function HomePage() {
 
         <aside className="space-y-4" aria-label="Your grove at a glance">
           <TreeCard />
-          <PeopleLikeYou />
-          {s.joined.length > 0 && <GroupsForYou />}
+          {/* People and groups in the order the member's answers ask for (PRD §5, §11). */}
+          {blockOrder(
+            codesOf(s.me.lookingFor),
+            s.me.connectStyle[0] && codeOf(s.me.connectStyle[0]),
+            ["people", "groups"],
+          ).map((b) =>
+            b === "people" ? (
+              <PeopleLikeYou key={b} />
+            ) : s.joined.length > 0 ? (
+              <GroupsForYou key={b} />
+            ) : null,
+          )}
         </aside>
       </div>
 

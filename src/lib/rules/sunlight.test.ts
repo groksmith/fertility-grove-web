@@ -10,6 +10,7 @@ import {
   nextLevel,
   POINTS,
   progress,
+  towardNext,
 } from "@/lib/rules/sunlight";
 import type { TreeLevel } from "@/types/domain";
 
@@ -154,5 +155,21 @@ describe("canMentor", () => {
   it("unlocks mentoring once a member reaches 750 Sunlight", () => {
     expect(canMentor(keepLevel("Tree", 749), false)).toBe(false);
     expect(canMentor(keepLevel("Tree", 750), false)).toBe(true);
+  });
+});
+
+describe("towardNext", () => {
+  it("uses the API's threshold and progress when it has answered", () => {
+    expect(towardNext("Bush", 100, { level: "Tree", at: 300, progress: 0.2 })).toEqual({
+      level: "Tree",
+      at: 300,
+      progress: 0.2,
+    });
+    expect(towardNext("Orange Tree", 2500, null)).toBeNull();
+  });
+
+  it("falls back to the PRD's thresholds before it answers", () => {
+    expect(towardNext("Bush", 150, undefined)).toEqual({ level: "Tree", at: 250, progress: 0.5 });
+    expect(towardNext("Orange Tree", 2500, undefined)).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
    service. */
 
 import { z } from "zod";
+import { isOption, OPTION } from "@/lib/api/options";
 import { checks, MSG } from "@/lib/rules/validation";
 
 /** Change email. */
@@ -62,7 +63,7 @@ export const editProfileSchema = editProfileFields.superRefine((v, ctx) => {
       path: ["aboutMe"],
       message: "About me can be up to 1,000 characters.",
     });
-  if (v.pronouns === "Prefer to self-describe" && !v.pronounsSelf.trim())
+  if (isOption(v.pronouns, OPTION.selfDescribe) && !v.pronounsSelf.trim())
     ctx.addIssue({ code: "custom", path: ["pronouns"], message: MSG.pronounsSelf });
 });
 export type EditProfileInput = z.input<typeof editProfileSchema>;

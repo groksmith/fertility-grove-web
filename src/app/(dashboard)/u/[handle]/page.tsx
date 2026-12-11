@@ -9,23 +9,13 @@ import { MoreHorizontal } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { TreeArt } from "@/components/art/Tree";
-import { PostCard } from "@/components/common/PostCard";
+import { ProfileView } from "@/components/common/ProfileView";
 import { ReportDialog, useResult } from "@/components/common/Safety";
-import {
-  Avatar,
-  BadgeChip,
-  DetailSkeleton,
-  EmptyState,
-  FormField,
-  SampleTag,
-  SampleValue,
-} from "@/components/shared";
+import { DetailSkeleton, EmptyState, FormField } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ChipSelect } from "@/components/ui/chip-select";
 import { Dialog } from "@/components/ui/dialog";
 import { Menu } from "@/components/ui/dropdown-menu";
-import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { displayName } from "@/features/auth";
 import { groupOf } from "@/features/groups";
@@ -33,7 +23,6 @@ import { mentorRequestSchema, mentorService, useMentorships } from "@/features/m
 import { messageService } from "@/features/messages";
 import { visiblePosts } from "@/features/posts";
 import { socialService, useMember } from "@/features/social";
-import { sunlightOf } from "@/lib/api/prototype-fill";
 import { useStore } from "@/lib/mock-server";
 import { MSG } from "@/lib/rules/validation";
 import type { Member } from "@/types/domain";
@@ -160,66 +149,44 @@ export default function MemberPage() {
       return g?.readAccess === "any" || s.joined.includes(p.groupId);
     });
   const name = displayName(member);
-  const sunlight = sunlightOf(member);
   const conv = s.conversations.find((c) => c.memberId === member.id);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0 space-y-4">
-        <Panel className="p-5 sm:p-7">
-          <div className="flex items-start gap-4">
-            <Avatar member={member} size={72} />
-            <div className="min-w-0 flex-1">
-              <h1 className="serif text-[28px] leading-tight [overflow-wrap:anywhere] lg:text-[32px]">
-                {name}
-              </h1>
-              {member.sample && <SampleTag className="mt-1" />}
-              <p className="mt-0.5 text-[14px] text-muted">
-                {member.showRealName && <>@{member.handle} · </>}
-                {member.pronouns && <>{member.pronouns} · </>}
-                <span className="tabular">{member.followers.toLocaleString()}</span> followers
-              </p>
-              {member.badges.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {member.badges.map((b) => (
-                    <BadgeChip key={b} badge={b} />
-                  ))}
-                </div>
+    <>
+      <ProfileView
+        member={member}
+        posts={posts}
+        menu={
+          !team && (
+            <Menu
+              label="Profile options"
+              trigger={(p) => (
+                <button
+                  {...p}
+                  type="button"
+                  aria-label="Profile options"
+                  className="press grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-raised hover:text-ink"
+                >
+                  <MoreHorizontal size={20} />
+                </button>
               )}
-              {member.credentials && (
-                <p className="mt-2 text-[14px] text-ink-soft">{member.credentials}</p>
-              )}
-            </div>
-            {!team && (
-              <Menu
-                label="Profile options"
-                trigger={(p) => (
-                  <button
-                    {...p}
-                    type="button"
-                    aria-label="Profile options"
-                    className="press grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-raised hover:text-ink"
-                  >
-                    <MoreHorizontal size={20} />
-                  </button>
-                )}
-                items={[
-                  { label: "Report profile", onSelect: () => setReport(true) },
-                  {
-                    label: `Block ${name}`,
-                    danger: true,
-                    onSelect: () => {
-                      socialService.block(member.id);
-                      toast("Blocked. They can't message you, follow you or see your posts.");
-                      router.push("/feed");
-                    },
+              items={[
+                { label: "Report profile", onSelect: () => setReport(true) },
+                {
+                  label: `Block ${name}`,
+                  danger: true,
+                  onSelect: () => {
+                    socialService.block(member.id);
+                    toast("Blocked. They can't message you, follow you or see your posts.");
+                    router.push("/feed");
                   },
-                ]}
-              />
-            )}
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
+                },
+              ]}
+            />
+          )
+        }
+        actions={
+          <>
             {!team && (
               <Button
                 variant={following ? "quiet" : "primary"}
@@ -253,105 +220,9 @@ export default function MemberPage() {
                   Request mentoring
                 </Button>
               ))}
-          </div>
-        </Panel>
-
-        {(member.aboutMe || member.myStory) && (
-          <Panel className="space-y-5 p-5 sm:p-7">
-            {member.aboutMe && (
-              <section>
-                <h2 className="text-[16px] font-semibold">About me</h2>
-                <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line">
-                  {member.aboutMe}
-                </p>
-              </section>
-            )}
-            {member.myStory && (
-              <section>
-                <h2 className="text-[16px] font-semibold">My story</h2>
-                <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line">
-                  {member.myStory}
-                </p>
-              </section>
-            )}
-          </Panel>
-        )}
-
-        {m && (
-          <Panel className="p-5 sm:p-7">
-            <h2 className="text-[16px] font-semibold">As a mentor</h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed">{m.bio}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {m.helpsWith.map((h) => (
-                <span
-                  key={h}
-                  className="inline-flex h-7 items-center rounded-full bg-purple-tint px-3 text-[13px] font-semibold text-purple-ink"
-                >
-                  {h}
-                </span>
-              ))}
-            </div>
-          </Panel>
-        )}
-
-        <section aria-labelledby="posts-h" className="space-y-4">
-          <h2 id="posts-h" className="pt-2 text-[18px] font-semibold">
-            Posts <span className="tabular font-normal text-muted">{posts.length}</span>
-          </h2>
-          {posts.length === 0 ? (
-            <EmptyState
-              art="sprout"
-              title={`${name} hasn't posted in groups you can read yet.`}
-              compact
-            />
-          ) : (
-            <ul className="space-y-4">
-              {posts.map((p) => (
-                <li key={p.id}>
-                  <PostCard post={p} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <aside className="space-y-4">
-        {!team && (
-          <Panel className="overflow-hidden">
-            <div className="flex justify-center border-b border-line bg-white pt-4">
-              <TreeArt level={member.level} size={140} title={member.level} />
-            </div>
-            <div className="p-5">
-              <p className="serif text-[26px] leading-none">{member.level}</p>
-              {/* TODO(api): Jira FG-57. A value in their level's range stands in until the API says. */}
-              <p className="tabular mt-1 text-[14px] text-muted">
-                <SampleValue sample={sunlight.sample}>
-                  {sunlight.value.toLocaleString()} Sunlight
-                </SampleValue>
-              </p>
-            </div>
-          </Panel>
-        )}
-        {member.shareJourney &&
-          member.diagnoses.length + member.stages.length + member.paths.length > 0 && (
-            <Panel className="space-y-3 p-5 text-[14px]">
-              <h2 className="text-[16px] font-semibold">Their journey</h2>
-              {[
-                ["Diagnosis", member.diagnoses],
-                ["Stage", member.stages],
-                ["Path", member.paths],
-              ].map(([label, vals]) =>
-                (vals as string[]).length ? (
-                  <div key={label as string}>
-                    <p className="text-muted">{label}</p>
-                    <p className="font-semibold">{(vals as string[]).join(", ")}</p>
-                  </div>
-                ) : null,
-              )}
-            </Panel>
-          )}
-      </aside>
+          </>
+        }
+      />
 
       <ReportDialog
         open={report}
@@ -361,6 +232,6 @@ export default function MemberPage() {
         authorId={member.id}
       />
       {m && <RequestMentor mentor={member} open={asking} onClose={() => setAsking(false)} />}
-    </div>
+    </>
   );
 }
