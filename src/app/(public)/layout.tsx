@@ -3,7 +3,7 @@
 
 import { OnboardingGate } from "@/components/common/OnboardingGate";
 
-export default function PublicLayout({ children }: LayoutProps<"/">) {
+export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <OnboardingGate />
