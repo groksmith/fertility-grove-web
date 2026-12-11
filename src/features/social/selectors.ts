@@ -24,8 +24,8 @@ export const peopleMatches = (s: State, limit = 5): { member: Member; why: strin
           },
         )
       : (s.matchedPeers ?? [])
+          // Followed peers stay, shown as Following: the API's list doesn't refill (PRD §11).
           .filter((p) => !s.blocked.includes(p.id) && !s.notForMe.includes(p.id))
-          .filter((p) => !s.following.includes(p.id))
           .flatMap((p) => {
             const member = s.members.find((m) => m.id === p.id);
             return member ? [{ member, why: p.why }] : [];

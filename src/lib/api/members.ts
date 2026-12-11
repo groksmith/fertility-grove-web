@@ -4,7 +4,7 @@
 
 import type { Badge, Hue, Member } from "@/types/domain";
 import { treeLevel } from "./enums";
-import { listCodes } from "./options";
+import { labelsOf, listCodes, pronounsText } from "./options";
 
 const HUES: readonly Hue[] = ["green", "coral", "yellow", "blue", "pink", "purple"];
 
@@ -75,6 +75,15 @@ export function splitDisplayName(displayName: string | null | undefined, handle:
   };
 }
 
+/** Adds the Verified clinician badge when there are credentials (once). */
+export function withClinician(badges: Badge[], credentials: string | null | undefined): Badge[] {
+  return credentials && !badges.includes("clinician") ? [...badges, "clinician"] : badges;
+}
+
+/** A clinician's line under their name: credentials, then specialty. */
+export const clinicianLine = (c: { credentials?: string | null; specialty?: string | null }) =>
+  [c.credentials, c.specialty].filter(Boolean).join(" · ") || undefined;
+
 export function badgesOf(...labels: (string | null | undefined | false)[]): Badge[] {
   const out: Badge[] = [];
   for (const label of labels) {
@@ -96,6 +105,8 @@ export interface MemberRef {
   treeLevel?: string | null;
   pronouns?: string | null;
   badge?: string | null;
+  /** A verified clinician's credentials (`authorClinicianCredentials`): they carry the badge. */
+  credentials?: string | null;
   isMe?: boolean;
 }
 
@@ -137,7 +148,8 @@ export function memberFromRef(ref: MemberRef): Member {
     avatar: avatar.preset,
     sunlight: undefined,
     level: treeLevel(ref.treeLevel),
-    badges: badgesOf(ref.badge),
+    badges: withClinician(badgesOf(ref.badge), ref.credentials),
+    ...(ref.credentials ? { credentials: ref.credentials } : {}),
     community: "womens",
     shareJourney: false,
     diagnoses: [],
@@ -159,7 +171,98 @@ export function mergeMembers(cache: Member[], refs: MemberRef[]): Member[] {
     if (ref.isMe) continue;
     const patch = memberPatch(ref);
     const had = byId.get(patch.id);
-    byId.set(patch.id, had ? { ...had, ...patch } : memberFromRef(ref));
+    const merged = had ? { ...had, ...patch } : memberFromRef(ref);
+    // Credentials on a post or comment say they're a verified clinician (PRD §9, §20).
+    if (ref.credentials !== undefined) {
+      merged.credentials = ref.credentials || undefined;
+      merged.badges = withClinician(
+        merged.badges.filter((b) => b !== "clinician"),
+        ref.credentials,
+      );
+    }
+    byId.set(patch.id, merged);
   }
   return [...byId.values()];
+}
+
+/* -------------------------------------------------------------- Profiles */
+
+/** A member's profile as GET /members/{handle} and GET /profile/me/preview answer it (the same
+    view model: the preview is what others see). */
+export interface MemberProfileDto {
+  handle: string | null;
+  displayName: string | null;
+  pronouns: string | null;
+  avatarCode: string | null;
+  aboutMe: string | null;
+  myStory: string | null;
+  journeyStages: string[];
+  diagnoses: string[];
+  paths: string[];
+  followerCount: number;
+  followingCount: number;
+  isFollowing: boolean;
+  treeLevel: string;
+  isMe: boolean;
+  canMessage: boolean;
+  mentor: {
+    badge: string | null;
+    bio: string | null;
+    helpsWith: string[];
+    isTakingRequests: boolean;
+    canRequest: boolean;
+  } | null;
+  showsPartnerBadge: boolean;
+  /** Set only on the Fertility Grove Support account (PRD §6, the team badge). */
+  teamBadge?: string | null;
+  /** Set when they're a verified clinician (PRD §9). */
+  clinician?: { badge: string | null; credentials: string | null; specialty: string | null } | null;
+}
+
+/** The profile as the screens' `Member`, over what the cache already knew of them (`had`). */
+export function memberFromProfile(d: MemberProfileDto, had?: Member): Member {
+  const base = memberFromRef({
+    handle: d.handle ?? "",
+    displayName: d.displayName,
+    avatarCode: d.avatarCode,
+    treeLevel: d.treeLevel,
+    pronouns: pronounsText(d.pronouns),
+  });
+  const stages = labelsOf(d.journeyStages);
+  const diagnoses = labelsOf(d.diagnoses);
+  const paths = labelsOf(d.paths);
+  return {
+    ...(had ?? base),
+    ...base,
+    apiId: had?.apiId,
+    aboutMe: d.aboutMe ?? undefined,
+    myStory: d.myStory ?? undefined,
+    stages,
+    diagnoses,
+    paths,
+    shareJourney: stages.length + diagnoses.length + paths.length > 0,
+    followers: d.followerCount,
+    followingCount: d.followingCount,
+    badges: [
+      ...(d.teamBadge ? (["team"] as const) : []),
+      ...(d.clinician ? (["clinician"] as const) : []),
+      ...badgesOf(d.mentor?.badge),
+      ...(d.showsPartnerBadge ? (["partner"] as const) : []),
+    ],
+    credentials: d.clinician ? clinicianLine(d.clinician) : undefined,
+    canMessage: d.canMessage,
+    canRequestMentor: d.mentor?.canRequest,
+    mentor: d.mentor
+      ? {
+          bio: d.mentor.bio ?? "",
+          helpsWith: labelsOf(d.mentor.helpsWith),
+          // The API only says whether they take requests; full or paused reads as not.
+          capacity: 1,
+          activeMentees: d.mentor.isTakingRequests ? 0 : 1,
+          waiting: 0,
+          paused: !d.mentor.isTakingRequests,
+          placesUnknown: true,
+        }
+      : undefined,
+  };
 }

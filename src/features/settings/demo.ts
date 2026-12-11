@@ -3,7 +3,7 @@
    session never does. */
 
 import { fail, get, type Me, ok, type Result, set } from "@/lib/mock-server";
-import { checks, MSG } from "@/lib/rules/validation";
+import { checks, MSG, TAKEN_HANDLES } from "@/lib/rules/validation";
 import type { MessagePolicy } from "@/types/domain";
 
 /* --------------------------------------------------------------- Settings */
@@ -28,7 +28,7 @@ export const demo = {
         MSG.handleCooldown(d.toLocaleDateString("en-US", { month: "long", day: "numeric" })),
       );
     }
-    const e = checks.handle(h);
+    const e = checks.handle(h, TAKEN_HANDLES);
     if (e) return fail(e);
     set((x) => ({
       ...x,

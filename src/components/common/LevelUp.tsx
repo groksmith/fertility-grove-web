@@ -9,15 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { settingsService } from "@/features/settings";
 import { useStore } from "@/lib/mock-server";
-import { LEVELS, nextLevel } from "@/lib/rules/sunlight";
+import { LEVELS, towardNext } from "@/lib/rules/sunlight";
 
 export function LevelUp() {
   const level = useStore((s) => s.pendingLevelUp);
   const sunlight = useStore((s) => s.me.sunlight);
+  const me = useStore((s) => s.me);
   const router = useRouter();
   if (!level) return null;
   const info = LEVELS.find((l) => l.level === level)!;
-  const next = nextLevel(level);
+  // The API's next threshold when it's for this level (an admin may have changed it).
+  const next = towardNext(level, sunlight, me.level === level ? me.nextLevel : undefined);
   const close = () => settingsService.acknowledgeLevelUp();
   return (
     <Dialog
@@ -35,7 +37,7 @@ export function LevelUp() {
           {level === "Seed"
             ? "Your tree grows with Sunlight: each time another member finds you helpful."
             : next
-              ? `${(next.at - sunlight).toLocaleString()} more Sunlight to ${next.level}.`
+              ? `${Math.max(0, next.at - sunlight).toLocaleString()} more Sunlight to ${next.level}.`
               : "You've reached the top of the grove."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">

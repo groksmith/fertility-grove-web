@@ -36,12 +36,15 @@ export function toNotification(n: NotificationDto): Notification {
   const post = n.postId ? `/posts/${n.postId}${n.commentId ? `#c-${n.commentId}` : ""}` : "/feed";
   const conv = n.conversationId ? `/messages/${n.conversationId}` : "/messages";
   const profile = n.actorHandle ? `/u/${n.actorHandle}` : "/dashboard";
-  // The decision (`moderatorActionId`) is about a reply, a post, or the member themself.
-  const moderated = n.commentId
-    ? "/dashboard?tab=replies"
-    : n.postId
-      ? "/dashboard?tab=posts"
-      : "/dashboard";
+  // The decision page (`moderatorActionId`), which every decision email links to too. Without
+  // the id, the Dashboard tab that lists the reply or post the decision is about.
+  const moderated = n.moderatorActionId
+    ? `/moderation-actions/${n.moderatorActionId}`
+    : n.commentId
+      ? "/dashboard?tab=replies"
+      : n.postId
+        ? "/dashboard?tab=posts"
+        : "/dashboard";
   const rows: Record<string, [NotificationKind, string, string]> = {
     Reply: ["reply", `${actor} replied in ${title}`, post],
     NewFollower: ["follow", `${actor} started following you`, profile],
@@ -70,7 +73,11 @@ export function toNotification(n: NotificationDto): Notification {
     PartnerLinked: ["partner", `You're now linked with ${actor}`, "/family"],
     PartnerUnlinked: ["partner", `${actor} unlinked your accounts`, "/settings#partner"],
     PartnerInviteExpired: ["partner", "Your partner invite expired", "/family"],
-    PartnerInviteNotPossible: ["partner", "Your partner invite couldn't be accepted", "/family"],
+    PartnerInviteNotPossible: [
+      "partner",
+      "Your invite couldn't be accepted because this person is already linked to a partner.",
+      "/family",
+    ],
     PartnerBlockedYou: [
       "partner",
       "Your partner blocked you. Your accounts are no longer linked.",
@@ -85,8 +92,7 @@ export function toNotification(n: NotificationDto): Notification {
       "/family",
     ],
     CreditsLow: ["credits", "Your Grove Guide credits are running low", "/credits"],
-    // PRD §15a's moderation email subjects. The row opens the Dashboard tab that lists the removed
-    // item with its Appeal; a suspended member is sent to the suspension screen by the layout.
+    // PRD §15a's moderation email subjects. The row opens the decision, with its appeal.
     ModeratorAction: ["safety", "About your activity on Fertility Grove", moderated],
     AppealDecided: ["safety", "We reviewed your appeal", moderated],
   };
@@ -100,6 +106,7 @@ export function toNotification(n: NotificationDto): Notification {
     minutesAgo: minutesSince(n.createdAt),
     read: n.isRead,
     actorId: n.actorHandle ?? undefined,
+    source: n.kind,
   };
 }
 

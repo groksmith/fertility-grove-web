@@ -43,6 +43,8 @@ export interface Member {
   stages: string[];
   paths: string[];
   followers: number;
+  /** How many members they follow (GET /members/{handle} `followingCount`), when known. */
+  followingCount?: number;
   messagePolicy: MessagePolicy;
   suggestMe: boolean;
   /** Only for clinicians. */
@@ -127,6 +129,8 @@ export type Vote = 1 | -1 | 0;
 export type ContentStatus = "published" | "held" | "removed" | "deleted";
 
 export interface Comment {
+  /** The post's group, as the member's own replies list names it (GET /profile/me/replies). */
+  groupName?: string;
   id: string;
   postId: string;
   authorId: string;
@@ -143,13 +147,22 @@ export interface Comment {
   status: ContentStatus;
   /** The author appealed a moderator's removal (PRD §19). */
   appealed?: boolean;
+  /** The appeal's outcome once decided, and the moderator's note. */
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   /** The moderator's decision behind a removal: what an appeal is filed against. */
   removalActionId?: string;
   /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
   canAppeal?: boolean;
 }
 
+/** An appeal against a moderator's decision (PRD §19): waiting, or decided either way. */
+export type AppealStatus = "Open" | "DecisionStands" | "Reversed";
+
 export interface Post {
+  /** A question a verified clinician answered (GET posts `isClinicianAnswered`); unset in the
+      demo, which works it out from the comments. */
+  clinicianAnswered?: boolean;
   /** Prototype sample shown while the API has none (lib/api/samples.ts); read-only. */
   sample?: true;
   id: string;
@@ -169,6 +182,9 @@ export interface Post {
   /** Crisis words waiting in the Priority queue: never shown to guests. */
   crisisPending?: boolean;
   appealed?: boolean;
+  /** The appeal's outcome once decided, and the moderator's note. */
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   /** The moderator's decision behind a removal: what an appeal is filed against. */
   removalActionId?: string;
   /** False once the 14 days to appeal have passed (or the decision can't be appealed). */
@@ -216,10 +232,14 @@ export interface Article {
   lastReviewed: string;
   nextReview: string;
   readMinutes: number;
-  sections: { heading: string; body: string[] }[];
+  /** Each section's plain paragraphs (search, reading time) and, from the API, its Markdown and
+      anchor (`sections[].slug`). */
+  sections: { heading: string; body: string[]; markdown?: string; slug?: string }[];
   sources: { label: string; url: string }[];
   relatedGroups: string[];
   hue: Hue;
+  /** The admins' medical disclaimer (GET /learn/articles/{id} `medicalDisclaimer`). */
+  disclaimer?: string;
   /** Unset means published. */
   status?: "published" | "draft";
 }
@@ -234,6 +254,9 @@ export interface Message {
   edited?: boolean;
   deleted?: boolean;
   attachedPostId?: string;
+  /** The API's answer: still in the 15-minute edit and delete window (PRD §14). Unset in the
+      demo, which keeps its own clock. */
+  canEdit?: boolean;
 }
 
 export interface Conversation {
@@ -246,6 +269,8 @@ export interface Conversation {
   unread: boolean;
   messages: Message[];
   crisisFlagged?: boolean;
+  /** The API's answer to "may I reply?" (false once they've set "No one", say). Unset in the demo. */
+  canReply?: boolean;
 }
 
 export type MentorRequestStatus = "waiting" | "accepted" | "declined" | "expired" | "ended";
@@ -261,6 +286,16 @@ export interface MentorRequest {
   note?: string;
   daysAgo: number;
   feedbackGiven?: boolean;
+  /** The other member is away for now (GET /mentorships `otherMemberIsAway`). */
+  otherAway?: boolean;
+  /** Ended by the mentor leaving or losing the badge: point to other mentors on the path. */
+  offerOthers?: boolean;
+  /** Who ended it, from my side. */
+  endedBy?: "me" | "them";
+  /** The mentee's thank-you note, shown to the mentor. */
+  thankYouNote?: string;
+  /** The mentoring conversation. */
+  conversationId?: string;
 }
 
 export type NotificationKind =
@@ -284,6 +319,8 @@ export interface Notification {
   minutesAgo: number;
   read: boolean;
   actorId?: string;
+  /** The API's notification kind (`PartnerUnlinked`…), for screens that react to one. */
+  source?: string;
 }
 
 export interface SunlightEvent {
@@ -369,6 +406,9 @@ export interface Purchase {
   price: number;
   status: "paid" | "failed" | "pending";
   daysAgo: number;
+  /** The receipt (PRD §18), and the sales tax included in the price. */
+  receiptNumber?: string;
+  tax?: number;
 }
 
 export type InviteStatus = "pending" | "accepted" | "expired" | "cancelled";

@@ -46,8 +46,10 @@ jobs:
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile
-      - name: Install Playwright browser (chromium)
-        run: yarn playwright install --with-deps chromium
+      # Chromium for every spec; WebKit (iPhone) and Firefox for the public and core member
+      # journeys (PRD §21 supported browsers).
+      - name: Install Playwright browsers (chromium, webkit, firefox)
+        run: yarn playwright install --with-deps chromium webkit firefox
       - name: Run E2E
         run: yarn test:e2e
       - name: Upload Playwright report

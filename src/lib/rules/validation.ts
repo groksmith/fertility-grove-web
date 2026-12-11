@@ -68,6 +68,8 @@ export const MSG = {
   reportDetails: "Tell us a little about what's wrong.",
   reportLimit: "You've reached the limit of 20 reports an hour. Try again a little later.",
   reportThanks: "Thanks for letting us know. Our team reviews reports within 48 hours.",
+  appealClosed:
+    "Appeals can be sent within 14 days of a decision. This one can no longer be appealed.",
   reportCrisisThanks:
     "Thanks for letting us know. We review these first, within 24 hours. If someone is in danger right now, call or text 988.",
 
@@ -93,7 +95,8 @@ const LEAKED = new Set([
   "sunshine1",
 ]);
 
-/** Handles already in use by seed members, plus a few classics. */
+/** Handles the offline demo's members use. Only the demo passes them to `checks.handle`: for a real
+    member, the API decides whether a handle is taken (409/422). */
 export const TAKEN_HANDLES = new Set(["hopeful_annie", "maya", "tired_but_trying"]);
 
 /* Crisis words a handle may not contain. Most are refused anywhere in the handle; "die" only as
@@ -118,7 +121,9 @@ export const checks = {
   zip(v: string) {
     return /^\d{5}(-\d{4})?$/.test(v.trim()) ? undefined : MSG.zip;
   },
-  handle(v: string, extraTaken: string[] = []) {
+  /** Format and reserved words, checked here; `taken` is what the caller knows is in use (the demo
+      passes its members' handles). Availability is otherwise the API's answer. */
+  handle(v: string, taken: Iterable<string> = []) {
     const h = v.trim();
     if (h.length < 3 || h.length > 30 || !/^[a-z][a-z0-9_]*$/.test(h)) {
       return MSG.handleFormat;
@@ -126,7 +131,7 @@ export const checks = {
     if (RESERVED_HANDLES.includes(h) || hasCrisisWord(h)) {
       return MSG.handleUnavailable;
     }
-    if (TAKEN_HANDLES.has(h) || extraTaken.includes(h)) return MSG.handleTaken;
+    if (new Set(taken).has(h)) return MSG.handleTaken;
     return undefined;
   },
   link(v: string) {

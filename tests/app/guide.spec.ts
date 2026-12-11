@@ -218,6 +218,11 @@ test("rating an answer and deleting a chat go to the API", async ({ page }) => {
     (r) => r.method() === "DELETE" && r.url().endsWith(`/guide/chats/${GUIDE_CHAT.id}`),
   );
   await page.getByRole("button", { name: `Delete chat ${GUIDE_CHAT.title}` }).click();
+  // Permanent, so it asks first (PRD §17 criterion 9).
+  await page
+    .getByRole("dialog", { name: "Delete this chat?" })
+    .getByRole("button", { name: "Delete chat" })
+    .click();
   await deleted;
   await expect(page.getByText("Chat deleted")).toBeVisible();
 });

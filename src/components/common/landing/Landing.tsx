@@ -25,8 +25,10 @@ import { useEffect, useRef, useState } from "react";
 import { Backdrop } from "@/components/art/Cozy";
 import { STAGE_SRC, TreeArt } from "@/components/art/Tree";
 import { Logo, LogoOrange } from "@/components/icons/Logo";
+import { SampleTag } from "@/components/shared";
 import { GROUPS } from "@/features/groups";
-import { ARTICLES, articleCover } from "@/features/learn";
+import { ARTICLES, articleCover, usePublicArticles } from "@/features/learn";
+import { plural } from "@/lib/format";
 import { hueInk } from "@/lib/hue";
 import { useStore } from "@/lib/mock-server";
 import { LEVELS } from "@/lib/rules/sunlight";
@@ -51,8 +53,15 @@ function useReveal() {
       },
       { rootMargin: "0px 0px -12% 0px" },
     );
-    for (const el of document.querySelectorAll("[data-reveal]")) io.observe(el);
+    const watch = () => {
+      for (const el of document.querySelectorAll("[data-reveal]:not([data-in])")) io.observe(el);
+    };
+    watch();
+    // Sections filled from the API (the library) render their items after this runs.
+    const added = new MutationObserver(watch);
+    added.observe(document.body, { childList: true, subtree: true });
     return () => {
+      added.disconnect();
       io.disconnect();
       root.classList.remove("reveal-ready");
     };
@@ -394,7 +403,7 @@ function HeroPicture() {
     light ground, and a sunlit glow behind the words keeps them readable over
     the leaves at every width; both belong to the painting, not the UI. Privacy
     has its own section further down, before Join. */
-function Hero() {
+function Hero({ inviteOnly }: { inviteOnly: boolean }) {
   const [heroBox, scene, copy] = useLeaveHero();
   return (
     <header className="relative overflow-hidden bg-white">
@@ -441,9 +450,15 @@ function Hero() {
               </PillButton>
             </div>
             <p className="mt-4 text-[14px] text-ink">
-              Invite-only during the beta.
-              <br />
-              Ask a member for their invite link, or{" "}
+              {inviteOnly ? (
+                <>
+                  Invite-only during the beta.
+                  <br />
+                  Ask a member for their invite link, or{" "}
+                </>
+              ) : (
+                "Or "
+              )}
               <Link
                 href="/community"
                 className="font-semibold text-ink underline underline-offset-2"
@@ -853,6 +868,11 @@ function WhereAreYou() {
    painted subject) on its diagnosis's tint. Covers settle into place as
    the section enters. */
 function LearnList() {
+  // GET /learn/articles as a guest; the prototype's six (tagged Sample) while the library is empty.
+  const query = usePublicArticles();
+  const articles = (query.data?.articles ?? []).slice(0, 6);
+  const total = query.data?.pages[0]?.totalCount ?? 0;
+  const samples = articles.some((a) => a.sample);
   return (
     <section
       id="learn"
@@ -863,14 +883,18 @@ function LearnList() {
         <h2 id="learn-h" className="serif text-[44px] leading-[1] lg:text-[56px]">
           Clinician-reviewed library
         </h2>
-        <span className="shrink-0 text-[16px] whitespace-nowrap text-muted">6 articles</span>
+        {articles.length > 0 && (
+          <span className="shrink-0 text-[16px] whitespace-nowrap text-muted">
+            {plural(samples ? articles.length : total, "article")}
+          </span>
+        )}
       </div>
       <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink-soft" data-reveal>
-        One for each of six diagnoses, each reviewed by a clinician before it&apos;s published. Read
-        the summaries now; the full articles open when you join.
+        {samples ? "One for each of six diagnoses, each" : "Each one"} reviewed by a clinician
+        before it&apos;s published. Read the summaries now; the full articles open when you join.
       </p>
       <ul className="mt-12 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-        {ARTICLES.map((a, i) => (
+        {articles.map((a, i) => (
           <li key={a.slug} data-reveal style={{ transitionDelay: `${(i % 3) * 90}ms` }}>
             <span
               aria-hidden
@@ -886,13 +910,19 @@ function LearnList() {
                 style={{ transitionDelay: `${(i % 3) * 90 + 120}ms` }}
               />
             </span>
-            <p className="mt-5 text-[14px] font-semibold" style={{ color: hueInk(a.hue) }}>
-              {a.diagnosis === "Unexplained" ? "Unexplained infertility" : a.diagnosis}
-            </p>
-            <h3 className="mt-1 text-[20px] leading-snug font-semibold text-ink">{a.title}</h3>
+            <div className="mt-5">
+              {a.sample && <SampleTag className="mb-2" />}
+              {a.diagnosis && (
+                <p className="mb-1 text-[14px] font-semibold" style={{ color: hueInk(a.hue) }}>
+                  {a.diagnosis === "Unexplained" ? "Unexplained infertility" : a.diagnosis}
+                </p>
+              )}
+              <h3 className="text-[20px] leading-snug font-semibold text-ink">{a.title}</h3>
+            </div>
             <p className="mt-2 text-[16px] leading-relaxed text-ink-soft">{a.summary}</p>
             <p className="tabular mt-3 text-[14px] text-muted">
-              {a.readMinutes} min read · Reviewed {a.lastReviewed}
+              {a.readMinutes} min read
+              {a.lastReviewed && <> · Reviewed {a.lastReviewed}</>}
             </p>
           </li>
         ))}
@@ -999,7 +1029,7 @@ function Partners() {
   );
 }
 
-function Join() {
+function Join({ inviteOnly }: { inviteOnly: boolean }) {
   return (
     <Link
       href="/signup"
@@ -1008,8 +1038,9 @@ function Join() {
       <Backdrop kind="join" />
       <div className="relative mx-auto flex max-w-[1440px] flex-col justify-between gap-10 px-5 py-10 sm:px-8 lg:min-h-[52svh] lg:flex-row lg:items-end">
         <p className="max-w-[28ch] text-[20px] leading-snug">
-          Invite-only during the beta. Bring the link a member sent you, and we&apos;ll take it from
-          there.
+          {inviteOnly
+            ? "Invite-only during the beta. Bring the link a member sent you, and we'll take it from there."
+            : "Create your account, and we'll take it from there."}
         </p>
         <span className="flex items-end gap-[3vw]">
           <span className="serif text-[30vw] leading-[0.72] tracking-[-0.03em] lg:text-[20vw]">
@@ -1108,12 +1139,13 @@ function Footer() {
   );
 }
 
-export function Landing() {
+/** `inviteOnly` comes from GET /auth/sign-up-status on the server (PRD §24 beta). */
+export function Landing({ inviteOnly = true }: { inviteOnly?: boolean }) {
   useReveal();
   return (
     <>
       <SiteNav />
-      <Hero />
+      <Hero inviteOnly={inviteOnly} />
       <main className="bg-white">
         <Statement />
         <Specimens />
@@ -1122,7 +1154,7 @@ export function Landing() {
         <Grow />
         <Partners />
         <PrivacySection />
-        <Join />
+        <Join inviteOnly={inviteOnly} />
       </main>
       <Footer />
     </>

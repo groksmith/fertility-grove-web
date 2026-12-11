@@ -114,7 +114,7 @@ export function PostCard({
           {showGroup && (
             <Link
               href={`/groups/${group.id}`}
-              className="text-[13px] text-muted hover:text-ink hover:underline"
+              className="inline-flex min-h-6 items-center text-[13px] text-muted hover:text-ink hover:underline"
             >
               {group.name}
             </Link>

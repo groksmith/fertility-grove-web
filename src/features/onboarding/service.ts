@@ -2,6 +2,7 @@
    Each save answers with the progress (`nextStep`), which becomes the store's step. */
 
 import { commands, loadSession } from "@/features/auth";
+import { communityKey } from "@/lib/api/options";
 import { failure, ok, type Result } from "@/lib/api/result";
 import { httpClient } from "@/lib/http";
 import { demoResult, get, isDemo, type Me, set } from "@/lib/mock-server";
@@ -65,6 +66,8 @@ export const onboardingService = {
         ? await httpClient.post<Progress>(`/onboarding/steps/${step}/skip`)
         : await (STEP_SAVES[step]?.(next) ?? Promise.resolve(null));
       if (progress) applyProgress(progress);
+      // Screens 1 and 3 (journey, gender) decide which community the API suggests on screen 5.
+      if (step === 1 || step === 3) void refreshSuggestion();
       return ok();
     } catch (error) {
       set((s) => ({ ...s, me: { ...s.me, ...pick(before, Object.keys(patch)) } }));
@@ -92,6 +95,18 @@ export const onboardingService = {
     }
   },
 };
+
+/** GET /onboarding again for `suggestedCommunityId`; a failed read keeps the last suggestion. */
+async function refreshSuggestion() {
+  try {
+    const o = await httpClient.get<{ suggestedCommunityId: string | null }>("/onboarding", {
+      noGateRedirect: true,
+    });
+    set((s) => ({ ...s, suggestedCommunity: communityKey(o.suggestedCommunityId) || undefined }));
+  } catch {
+    // Screen 5 falls back to the suggestion worked out from the answers.
+  }
+}
 
 function pick(me: Me, keys: string[]): Partial<Me> {
   return Object.fromEntries(keys.map((k) => [k, me[k as keyof Me]])) as Partial<Me>;

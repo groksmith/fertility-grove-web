@@ -56,8 +56,11 @@ function Checkout() {
 
   // Stripe returns with the purchase in the URL (or its own session id, the purchase then being
   // the one this tab started). Only then is anything confirmed.
-  const returned =
-    params.get("purchase") ?? (params.get("session_id") ? pendingPurchase.get() : null);
+  // A cancelled payment comes back with `checkout=cancelled`: nothing to confirm, pick again.
+  const cancelled = params.get("checkout") === "cancelled";
+  const returned = cancelled
+    ? null
+    : (params.get("purchase") ?? (params.get("session_id") ? pendingPurchase.get() : null));
   const confirming = !s.demo && !!returned && result === null;
 
   useEffect(() => {
@@ -197,6 +200,11 @@ function Checkout() {
                 card details.
               </div>
             </>
+          )}
+          {cancelled && result === null && !error && (
+            <p role="status" className="rounded-[14px] bg-raised p-4 text-[14px] text-ink-soft">
+              You cancelled the payment, so no credits were added. Pick a pack to try again.
+            </p>
           )}
           {result === "failed" && (
             <p

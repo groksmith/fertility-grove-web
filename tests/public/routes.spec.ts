@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { mockApi } from "../fixtures/api";
+import { axeViolations } from "../fixtures/axe";
 import { watchPageHealth } from "../fixtures/page-health";
 
 // Every signed-out page renders, with no console error, CSP violation, uncaught exception or missing
@@ -37,6 +38,13 @@ for (const route of PUBLIC_ROUTES) {
     await expect(page.locator("h1").first()).toBeVisible();
     expect(health.problems).toEqual([]);
   });
+
+  // WCAG 2.2 AA on every signed-out page (PRD §21 criterion 8).
+  test(`${route} passes the accessibility checks`, async ({ page }) => {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
 }
 
 test("security headers are set", async ({ request }) => {
@@ -53,3 +61,28 @@ test("old links redirect", async ({ page }) => {
   await page.goto("/home");
   await expect(page).toHaveURL(/\/feed$/);
 });
+
+// The links the backend's emails and Stripe build (EmailTemplates.cs, StartCheckoutCommandHandler)
+// land on real pages, with their query strings.
+const EMAIL_LINKS: [from: string, to: string][] = [
+  ["/verify-email?token=abc", "/confirm-email?token=abc"],
+  ["/sign-up", "/signup"],
+  ["/guidelines", "/help#guidelines"],
+  ["/settings/credits", "/credits"],
+  [
+    "/settings/credits?purchase=p-1&checkout=done",
+    "/credits/checkout?purchase=p-1&checkout=done",
+  ],
+  [
+    "/settings/credits?purchase=p-1&checkout=cancelled",
+    "/credits/checkout?purchase=p-1&checkout=cancelled",
+  ],
+];
+
+for (const [from, to] of EMAIL_LINKS) {
+  test(`email link ${from} lands on ${to}`, async ({ request }) => {
+    const response = await request.get(from, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toBe(to);
+  });
+}

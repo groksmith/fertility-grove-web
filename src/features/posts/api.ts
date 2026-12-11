@@ -48,6 +48,8 @@ export interface VisitorPostDto {
   authorTreeLevel: string;
   authorPronouns: string | null;
   authorBadge: string | null;
+  /** Set when the author is a verified clinician. */
+  authorClinicianCredentials?: string | null;
   score: number;
   replyCount: number;
   isEdited: boolean;
@@ -60,6 +62,13 @@ export interface PublicPostDto {
   visitor: VisitorPostDto | null;
   groupName: string | null;
   title: string | null;
+  /** The share link's own copy of the post, for when there's no visitor view (PRD §10). */
+  type?: string | null;
+  body?: string | null;
+  authorDisplayName?: string | null;
+  score?: number;
+  isEdited?: boolean;
+  createdAt?: string;
 }
 
 const paged = (page: number) => ({ page, pageSize: PAGE_SIZE });

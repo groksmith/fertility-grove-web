@@ -11,7 +11,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Spot } from "@/components/art/Scenes";
-import { CrisisCard, EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
+import { Crisis } from "@/components/common/Crisis";
+import { EmptyState, FormField, ListSkeleton, PageHeader } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -138,7 +139,7 @@ export default function AppointmentsPage() {
               <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-yellow-tint px-4 py-3 text-[14px] text-[var(--yellow-700)]">
                 <span className="flex-1">
                   <strong className="font-semibold">You&apos;re out of credits.</strong> A list uses{" "}
-                  {cost}.
+                  {cost}. Free credits refill on {formatDate(settings.refill)}.
                 </span>
                 <LinkButton href="/credits" size="sm">
                   Buy credits
@@ -166,7 +167,7 @@ export default function AppointmentsPage() {
                     {p}
                   </p>
                 ))}
-                <CrisisCard />
+                <Crisis />
                 <p className="text-[13px] text-blue-ink">No credits used.</p>
               </div>
             )}

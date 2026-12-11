@@ -102,7 +102,8 @@ export interface OnboardingOptions {
 export interface MySunlight {
   level: string;
   sunlight: number;
-  nextLevel: string;
+  /** Null at Orange Tree. */
+  nextLevel: string | null;
   sunlightForNextLevel: number | null;
   progressToNextLevel: number;
   history: {

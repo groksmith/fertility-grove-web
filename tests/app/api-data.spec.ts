@@ -35,7 +35,8 @@ test("an article renders its Markdown sections", async ({ page }) => {
 test("signing in calls the API and lands on the feed", async ({ page, context }) => {
   await context.clearCookies();
   await page.addInitScript(() => window.sessionStorage.clear());
-  await page.goto("/login");
+  // Typing before the form is interactive can lose the first keystrokes (seen on WebKit).
+  await page.goto("/login", { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill("annie.m@grove.test");
   await page.getByLabel("Password", { exact: true }).fill("a long passphrase");
   const login = page.waitForRequest((r) => r.url().endsWith("/api/v1/auth/login"));

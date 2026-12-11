@@ -2,7 +2,7 @@
 
 export type { MySunlight } from "./api";
 export { commands } from "./commands";
-export { useSessionSync, useSignUpStatus } from "./hooks";
+export { useModeratorAction, useSessionSync, useSignUpStatus } from "./hooks";
 export {
   type AppealInput,
   appealSchema,

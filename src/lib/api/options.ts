@@ -62,28 +62,92 @@ export function registerLabels(labels: readonly string[]) {
   }
 }
 
+/** The backend's codes for the prototype's labels where they aren't simply the label in snake_case
+    (the seeded lists, OptionListKey LookingFor and ConnectPreference): for the demo, with no
+    catalogue loaded. */
+const PROTOTYPE_CODES: Record<string, string> = {
+  "People in my exact situation": "exact_situation",
+  "Help preparing for doctor visits": "doctor_visits",
+  "Support as a partner, or for my partner": "partner_support",
+  "A mentor who has been through it": "mentor",
+  "Hope from success stories": "success_stories",
+  "A safe place to vent": "safe_place_to_vent",
+  "Just exploring for now": "just_exploring",
+  "Reading and learning first": "reading_first",
+  "Talking in groups": "groups",
+  "One-to-one conversations": "one_to_one",
+  "A mix of everything": "mix",
+  "I am a partner / spouse": "partner_or_spouse",
+};
+
 export function codeOf(label: string): string {
-  return toCode.get(label) ?? slug(label);
+  return toCode.get(label) ?? PROTOTYPE_CODES[label] ?? slug(label);
 }
 
 export function labelOf(code: string): string {
   return toLabel.get(code) ?? "";
 }
 
+/** One list's labels in the admin's order, without retired options; the prototype's list
+    (`config/options.ts`) while the catalogue hasn't loaded (the demo, guests). Keys as the API
+    names them: journeyStage, treatment, diagnosis, pathToParenthood, genderIdentity, pronouns,
+    ageRange, lookingFor, connectPreference, avatar, topicTag. */
+export function optionLabels(key: string, fallback: readonly string[]): readonly string[] {
+  const labels = listCodes(key).map(labelOf).filter(Boolean);
+  return labels.length ? labels : fallback;
+}
+
+/** The options the app's own logic depends on: the backend's system options (OptionCodes), which
+    admins can't retire, each with the prototype's label for when no catalogue is loaded. */
+export const OPTION = {
+  pursuingTreatment: ["pursuing_treatment", "Pursuing treatment"],
+  partnerOrSpouse: ["partner_or_spouse", "I am a partner / spouse"],
+  other: ["other", "Other"],
+  selfDescribe: ["self_describe", "Prefer to self-describe"],
+  preferNotToSay: ["prefer_not_to_say", "Prefer not to say"],
+  mentor: ["mentor", "A mentor who has been through it"],
+  successStories: ["success_stories", "Hope from success stories"],
+  partnerSupport: ["partner_support", "Support as a partner, or for my partner"],
+} as const satisfies Record<string, readonly [string, string]>;
+export type OptionRef = (typeof OPTION)[keyof typeof OPTION];
+
+/** Whether a chosen label is that option, whatever the admin has renamed it to. */
+export const isOption = (label: string, [code, proto]: OptionRef) =>
+  label === proto || (!!label && toCode.get(label) === code);
+
+/** Whether a list of chosen labels includes that option. */
+export const hasOption = (labels: readonly string[], opt: OptionRef) =>
+  labels.some((l) => isOption(l, opt));
+
+/** The option's current label, to preselect it. */
+export const optionLabel = ([code, proto]: OptionRef) => toLabel.get(code) || proto;
+
 /* ----------------------------------------------------------- Communities */
 
 const communityIds = new Map<CommunityId, string>();
 const communityKeys = new Map<string, CommunityId>();
+const communityText = new Map<CommunityId, { name: string; description: string }>();
 
 /** The two communities arrive as ids with names; the screens know them as "womens" / "partners". */
 export function registerCommunities(
-  list: { id: string; name?: string | null }[] | null | undefined,
+  list: { id: string; name?: string | null; description?: string | null }[] | null | undefined,
 ) {
   for (const c of list ?? []) {
     const key: CommunityId = /women/i.test(c.name ?? "") ? "womens" : "partners";
     communityIds.set(key, c.id);
     communityKeys.set(c.id, key);
+    communityText.set(key, { name: c.name ?? "", description: c.description ?? "" });
   }
+}
+
+/** A community's name and description as the admins wrote them, each falling back to the
+    prototype's words when the API leaves it blank. */
+export function communityInfo(
+  key: CommunityId,
+  fallback: { name: string; blurb: string },
+): { name: string; blurb: string } {
+  const c = communityText.get(key);
+  return { name: c?.name || fallback.name, blurb: c?.description || fallback.blurb };
 }
 export const communityKey = (id: string | null | undefined): CommunityId | "" =>
   (id && communityKeys.get(id)) || "";
@@ -104,6 +168,10 @@ export const labelsOf = (codes: readonly (string | null)[] | null | undefined) =
     .filter((c): c is string => !!c)
     .map(labelOf)
     .filter(Boolean);
+
+// The backend's codes for these decode too before the catalogue loads.
+for (const [label, code] of Object.entries(PROTOTYPE_CODES))
+  if (!toLabel.has(code)) toLabel.set(code, label);
 
 registerLabels([
   ...JOURNEY_STAGES,

@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Copy,
+  History,
   Pencil,
   Plus,
   Printer,
@@ -26,7 +27,7 @@ import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
-import { familyService, useSharedItem } from "@/features/family";
+import { familyService, useSharedItem, useSharedItems } from "@/features/family";
 import {
   type AppointmentShareInput,
   appointmentQuestionSchema,
@@ -35,7 +36,8 @@ import {
   useAppointmentList,
 } from "@/features/guide";
 import { useCopy } from "@/hooks/useCopy";
-import { appointmentType } from "@/lib/api/enums";
+import { appointmentType, minutesSince } from "@/lib/api/enums";
+import { plural, timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
 import type { AppointmentList, AppointmentQuestion } from "@/types/domain";
 
@@ -48,6 +50,21 @@ export default function AppointmentListPage() {
   const sharedId = useSearchParams().get("shared");
   const query = useAppointmentList(id, !sharedId);
   const shared = useSharedItem(sharedId);
+  // The owner's own list, if shared with the partner: its share, for the change history.
+  const linked = useStore((s) => s.partner.linked);
+  useSharedItems(!sharedId && linked);
+  const ownShareId = useStore((s) =>
+    sharedId
+      ? undefined
+      : s.family.items.find(
+          (i) => i.kind === "appointment-list" && i.refId === id && i.owner === "me",
+        )?.sharedId,
+  );
+  const ownShare = useSharedItem(ownShareId ?? null);
+  const shareData = shared.data ?? ownShare.data;
+  const history = shareData?.list?.history ?? [];
+  // Only the list's owner can put an earlier version back (PRD §7a criterion 4).
+  const canRestore = !!shareData?.sharedByMe;
   const [sharedQs, setSharedQs] = useState<AppointmentQuestion[] | null>(null);
   const demo = useStore((s) => s.demo);
   const own = useStore((s) => s.appointmentLists.find((l) => l.id === id));
@@ -72,7 +89,7 @@ export default function AppointmentListPage() {
   const canEdit = !sharedId || !!shared.data?.canEdit;
   /** Edits show at once; a refusal takes them back and says why. */
   const save = async (next: AppointmentQuestion[]) => {
-    if (!list) return;
+    if (!list) return false;
     if (sharedId) {
       setSharedQs(next);
       const r = await familyService.saveSharedList(sharedId, list, next);
@@ -80,10 +97,11 @@ export default function AppointmentListPage() {
         setSharedQs(null);
         toast(r.error);
       }
-      return;
+      return r.ok;
     }
     const r = await guideService.updateList(list.id, next);
     if (!r.ok) toast(r.error);
+    return r.ok;
   };
   const partner = useStore((s) => s.partner);
   const [, copy] = useCopy();
@@ -106,11 +124,14 @@ export default function AppointmentListPage() {
   });
   // A question being edited, or a new one typed but not added.
   const editingQ = list?.questions.find((q) => q.id === editing);
-  const commitEdit = () => {
+  /** The guard's Save: resolves once the list is saved, so "Save and leave" waits for it. */
+  const commitEdit = async () => {
     if (!list || !editingQ || !draft.trim()) return false;
-    void save(list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)));
-    setEditing(null);
-    return true;
+    const saved = await save(
+      list.questions.map((x) => (x.id === editingQ.id ? { ...x, text: draft.trim() } : x)),
+    );
+    if (saved) setEditing(null);
+    return saved;
   };
   const guard = useUnsavedGuard({
     dirty: (!!editingQ && draft.trim() !== editingQ.text) || (adding && !!newQ.trim()),
@@ -339,6 +360,41 @@ export default function AppointmentListPage() {
         )}
         <p className="mt-6 text-[13px] font-semibold text-blue-ink">{AI_LABEL}</p>
       </Panel>
+
+      {history.length > 0 && (
+        <Panel className="mt-4 p-5 sm:p-7 print:hidden">
+          <h2 className="flex items-center gap-2 text-[16px] font-semibold">
+            <History size={17} aria-hidden /> Changes
+          </h2>
+          <ol className="mt-3 space-y-3">
+            {history.map((v) => (
+              <li
+                key={v.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-raised p-3"
+              >
+                <p className="text-[14px] text-ink-soft">
+                  {v.restoredFromId ? "Restored by " : "Changed by "}
+                  {v.savedByMe ? "you" : v.savedByFirstName || "your partner"},{" "}
+                  {timeAgo(minutesSince(v.savedAt))} ·{" "}
+                  {plural((v.questions ?? []).length, "question")}
+                </p>
+                {canRestore && shareData && (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-9 items-center text-[13px] font-semibold text-accent hover:underline max-md:min-h-11"
+                    onClick={async () => {
+                      const r = await familyService.restoreList(shareData.id, v.id);
+                      toast(r.ok ? "Earlier version restored" : r.error);
+                    }}
+                  >
+                    Restore this version
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      )}
 
       {!sharedId && (
         <div className="mt-4 flex justify-end print:hidden">

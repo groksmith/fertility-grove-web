@@ -4,6 +4,7 @@
    @/lib/rules/validation). */
 
 import { z } from "zod";
+import { hasOption, isOption, OPTION } from "@/lib/api/options";
 import { checks, MSG } from "@/lib/rules/validation";
 
 /** Unrefined base: every answer the onboarding form holds, typed as the profile stores it. */
@@ -70,7 +71,7 @@ const step1 = (d: Pick<OnboardingInput, "stages" | "healthConsent">): Issue[] =>
   return e;
 };
 const step2 = (d: Pick<OnboardingInput, "diagnoses" | "otherDiagnosis">): Issue[] =>
-  d.diagnoses.includes("Other") && !d.otherDiagnosis.trim()
+  hasOption(d.diagnoses, OPTION.other) && !d.otherDiagnosis.trim()
     ? [["otherDiagnosis", MSG.otherDiagnosis]]
     : [];
 const step3 = (
@@ -78,9 +79,9 @@ const step3 = (
 ): Issue[] => {
   const e: Issue[] = [];
   if (!d.gender) e.push(["gender", MSG.gender]);
-  if (d.gender === "Prefer to self-describe" && !d.genderSelf.trim())
+  if (isOption(d.gender, OPTION.selfDescribe) && !d.genderSelf.trim())
     e.push(["genderSelf", MSG.genderSelf]);
-  if (d.pronouns === "Prefer to self-describe" && !d.pronounsSelf.trim())
+  if (isOption(d.pronouns, OPTION.selfDescribe) && !d.pronounsSelf.trim())
     e.push(["pronounsSelf", MSG.pronounsSelf]);
   const zip = checks.zip(d.zip);
   if (zip) e.push(["zip", zip]);

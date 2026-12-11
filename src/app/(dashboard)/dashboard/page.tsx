@@ -19,11 +19,11 @@ import { Spot } from "@/components/art/Scenes";
 import { TreeArt } from "@/components/art/Tree";
 import { Name, Person } from "@/components/common/Person";
 import { PostCard } from "@/components/common/PostCard";
+import { ProfileView } from "@/components/common/ProfileView";
 import { ReferFriend } from "@/components/common/ReferFriend";
 import {
   Avatar,
   AvatarPicker,
-  BadgeChip,
   EmptyState,
   FormField,
   HueSwatches,
@@ -69,13 +69,15 @@ import {
 import { socialService } from "@/features/social";
 import { minutesSince } from "@/lib/api/enums";
 import { memberFromRef } from "@/lib/api/members";
+import { appealOutcome } from "@/lib/api/moderation";
+import { isOption, OPTION, optionLabels } from "@/lib/api/options";
 import { postsThisWeekOf } from "@/lib/api/prototype-fill";
 import { plural, timeAgo } from "@/lib/format";
-import { type Result, type State, useStore } from "@/lib/mock-server";
+import { isDemo, type Result, type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
-import { LEVELS, levelIndex, nextLevel, progress } from "@/lib/rules/sunlight";
-import { checks } from "@/lib/rules/validation";
-import type { MentorRequestStatus, Post } from "@/types/domain";
+import { LEVELS, levelIndex, towardNext } from "@/lib/rules/sunlight";
+import { checks, MSG, TAKEN_HANDLES } from "@/lib/rules/validation";
+import type { AppealStatus, MentorRequestStatus, Post } from "@/types/domain";
 
 const TABS = ["overview", "posts", "replies", "groups", "saved"] as const;
 type Tab = (typeof TABS)[number];
@@ -101,8 +103,9 @@ function mine(s: State) {
 
 function TreeHero() {
   const me = useStore((s) => s.me);
-  const next = nextLevel(me.level);
-  const pct = Math.round(progress(me.level, me.sunlight) * 100);
+  // GET /profile/me/sunlight's thresholds when known (an admin may change them).
+  const next = towardNext(me.level, me.sunlight, me.nextLevel);
+  const pct = Math.round((next?.progress ?? 1) * 100);
   return (
     <Panel className="overflow-hidden">
       <div className="grid grid-cols-1 items-end gap-0 border-b border-line bg-white sm:grid-cols-[auto_1fr]">
@@ -131,8 +134,10 @@ function TreeHero() {
                 <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
               </div>
               <p className="mt-2 text-[14px] text-ink-soft">
-                <span className="tabular">{(next.at - me.sunlight).toLocaleString()}</span> more
-                Sunlight to {next.level}
+                <span className="tabular">
+                  {Math.max(0, next.at - me.sunlight).toLocaleString()}
+                </span>{" "}
+                more Sunlight to {next.level}
                 {next.level === "Blossom Tree" && ", when mentoring opens"}
               </p>
             </>
@@ -220,42 +225,21 @@ function PublicPreview() {
   const s = useStore();
   const local = meAsMember(s);
   // GET /profile/me/preview applies the visibility rules others get; the local copy shows meanwhile.
+  // The same view as a profile page, without the actions; the posts list waits for Jira FG-57.
   const me = useProfilePreview(true, local).data ?? local;
   return (
-    <Panel className="p-5 ring-1 ring-line-strong sm:p-7">
-      <p className="mb-4 rounded-[10px] bg-raised px-3 py-2 text-[13px] font-semibold text-ink">
-        This is how other members see your profile.
-      </p>
-      <div className="flex items-start gap-4">
-        <Avatar member={me} size={64} />
-        <div>
-          <p className="serif text-[30px] leading-tight">{displayName(me)}</p>
-          <p className="text-[14px] text-muted">
-            {me.pronouns && <>{me.pronouns} · </>}
-            {me.level} · <span className="tabular">{(me.sunlight ?? 0).toLocaleString()}</span>{" "}
-            Sunlight · <span className="tabular">{me.followers}</span> followers
-          </p>
-          {me.badges.length > 0 && (
-            <div className="mt-2 flex gap-1.5">
-              {me.badges.map((b) => (
-                <BadgeChip key={b} badge={b} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      {me.aboutMe && <p className="mt-4 text-[15px] leading-relaxed">{me.aboutMe}</p>}
-      {me.myStory && <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{me.myStory}</p>}
-      {me.shareJourney && me.diagnoses.length > 0 ? (
-        <p className="mt-3 text-[14px]">
-          <span className="text-muted">Journey:</span> {[...me.diagnoses, ...me.stages].join(", ")}
+    <ProfileView
+      member={me}
+      nameAs="h2"
+      columns={false}
+      banner={
+        <p className="mb-4 rounded-[10px] bg-raised px-3 py-2 text-[13px] font-semibold text-ink">
+          This is how other members see your profile.{" "}
+          {!me.shareJourney && "Your diagnosis, stage and path are hidden. "}
+          Age range, ZIP and gender are never shown.
         </p>
-      ) : (
-        <p className="mt-3 text-[13px] text-muted">
-          Your diagnosis, stage and path are hidden. Age range, ZIP and gender are never shown.
-        </p>
-      )}
-    </Panel>
+      }
+    />
   );
 }
 
@@ -310,43 +294,47 @@ function EditProfile({ onDone }: { onDone: () => void }) {
     about !== me.aboutMe ||
     story !== me.myStory;
 
-  /** Validates and saves; false (with errors shown) if it can't yet. Synchronous, because the
-      unsaved-changes guard's "Save and leave" needs the answer at once. A new handle is saved by
-      the service even when another field still needs fixing, as it always has been. */
-  const commit = () => {
+  /** Validates and saves; resolves to false (with errors shown) if it can't, or the API refuses.
+      "Save and leave" waits for it. A new handle is saved even when another field still needs
+      fixing, as it always has been. */
+  const commit = async () => {
     const v = form.getValues();
     const errs: Partial<Record<keyof EditProfileInput, string>> = firstErrors(editProfileSchema, v);
-    if (v.handle !== me.handle && !errs.handle) {
-      // The API decides availability and the 30-day rule; a refusal is shown when it answers.
-      void settingsService.changeHandle(v.handle.trim()).then((r) => {
-        if (!r.ok) {
-          form.setError("handle", { message: r.error });
-          toast(r.error);
-        }
-      });
-    }
     form.clearErrors();
     for (const [name, message] of Object.entries(errs))
       form.setError(name as keyof EditProfileInput, { message });
+    if (v.handle !== me.handle && !errs.handle) {
+      // The API decides availability and the 30-day rule.
+      const h = await settingsService.changeHandle(v.handle.trim());
+      if (!h.ok) {
+        form.setError("handle", { message: h.error });
+        toast(h.error);
+        return false;
+      }
+    }
     if (Object.keys(errs).length) return false;
-    settingsService.update({
+    const r = await settingsService.update({
       firstName: v.firstName.trim(),
       lastName: v.lastName.trim(),
       showRealName: v.showRealName,
       avatarHue: v.avatarHue,
       avatarPreset: v.avatarPreset,
       pronouns: v.pronouns,
-      pronounsSelf: v.pronouns === "Prefer to self-describe" ? v.pronounsSelf.trim() : "",
+      pronounsSelf: isOption(v.pronouns, OPTION.selfDescribe) ? v.pronounsSelf.trim() : "",
       aboutMe: v.aboutMe.trim(),
       myStory: v.myStory.trim(),
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Profile saved");
     return true;
   };
   const guard = useUnsavedGuard({ dirty, onSave: commit });
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (commit()) onDone();
+    if (await commit()) onDone();
   };
   // Closing the editor with edits asks first, like leaving the page.
   const cancel = () => (dirty ? requestLeave(onDone) : onDone());
@@ -388,7 +376,12 @@ function EditProfile({ onDone }: { onDone: () => void }) {
           render={({ field }) => (
             <Field
               label="Handle"
-              error={handleError ?? (handle !== me.handle ? checks.handle(handle) : undefined)}
+              error={
+                handleError ??
+                (handle !== me.handle
+                  ? checks.handle(handle, isDemo() ? TAKEN_HANDLES : [])
+                  : undefined)
+              }
               hint={
                 me.previousHandle
                   ? `You can switch back to @${me.previousHandle} within 14 days of changing it.`
@@ -461,10 +454,10 @@ function EditProfile({ onDone }: { onDone: () => void }) {
             optional
             options={[
               { value: "", label: "Not set" },
-              ...PRONOUNS.map((p) => ({ value: p, label: p })),
+              ...optionLabels("pronouns", PRONOUNS).map((p) => ({ value: p, label: p })),
             ]}
           />
-          {pronouns === "Prefer to self-describe" && (
+          {isOption(pronouns, OPTION.selfDescribe) && (
             <FormField form={form} name="pronounsSelf" label="Your pronouns" maxLength={30} />
           )}
         </div>
@@ -512,7 +505,8 @@ function PartnerCard() {
     shouldFocusError: false,
   });
   const p = s.partner;
-  const inv = p.invite;
+  // Every pending invite (GET /profile/me/partner keeps up to 10); the demo has its one.
+  const pending = p.invites ?? (p.invite?.status === "pending" ? [p.invite] : []);
 
   return (
     <Panel className="p-5" aria-labelledby="partner-h">
@@ -530,33 +524,43 @@ function PartnerCard() {
             Open family space
           </LinkButton>
         </>
-      ) : inv && inv.status === "pending" ? (
+      ) : pending.length > 0 ? (
         <>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-            Invite sent to <strong className="text-ink">{inv.email}</strong>. It expires in 14 days.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={async () => {
-                const r = await partnerService.resend();
-                toast(r.ok ? "Invite sent again" : r.error);
-              }}
+          <ul className="mt-1.5 space-y-3">
+            {pending.map((inv) => (
+              <li key={inv.id ?? inv.email}>
+                <p className="text-[14px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
+                  Invite sent to <strong className="text-ink">{inv.email}</strong>. It expires in 14
+                  days.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      const r = await partnerService.resend(inv.id);
+                      toast(r.ok ? "Invite sent again" : r.error);
+                    }}
+                  >
+                    Resend
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => partnerService.cancel(inv.id)}>
+                    Cancel invite
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {/* The offline demo has no second account to accept with. */}
+          {s.demo && (
+            <button
+              type="button"
+              onClick={() => partnerService.demoAccept()}
+              className="mt-3 text-[13px] font-semibold text-accent underline"
             >
-              Resend
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => partnerService.cancel()}>
-              Cancel invite
-            </Button>
-          </div>
-          <button
-            type="button"
-            onClick={() => partnerService.demoAccept()}
-            className="mt-3 text-[13px] font-semibold text-accent underline"
-          >
-            Demo: your partner accepts
-          </button>
+              Demo: your partner accepts
+            </button>
+          )}
         </>
       ) : (
         <form
@@ -801,6 +805,8 @@ function Removed({
   what,
   actionId,
   appealed,
+  appealStatus,
+  decisionNote,
   canAppeal = true,
   onAppeal,
   onDelete,
@@ -808,6 +814,8 @@ function Removed({
   what: "post" | "reply";
   actionId?: string;
   appealed?: boolean;
+  appealStatus?: AppealStatus;
+  decisionNote?: string;
   canAppeal?: boolean;
   onAppeal: (reason: string) => Result | Promise<Result>;
   onDelete: () => void;
@@ -826,10 +834,23 @@ function Removed({
     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <p className="min-w-0 flex-1 basis-[220px] text-[13px] font-semibold text-coral-ink">
         Removed by a moderator · Only you can see this
-        {appealed && (
-          <span className="block font-normal text-muted">
-            Appeal sent. We&apos;ll tell you the decision here and by email.
+        {appealed ? (
+          <span role="status" className="block font-normal text-muted">
+            {appealStatus
+              ? appealOutcome(appealStatus)
+              : "Appeal sent. We'll tell you the decision here and by email."}
+            {decisionNote && <> A note from our team: {decisionNote}</>}
           </span>
+        ) : (
+          !canAppeal && <span className="block font-normal text-muted">{MSG.appealClosed}</span>
+        )}
+        {actionId && (
+          <Link
+            href={`/moderation-actions/${actionId}`}
+            className="mt-1 inline-flex items-center max-md:min-h-11 font-semibold text-ink-soft underline underline-offset-2 hover:text-ink"
+          >
+            See details
+          </Link>
         )}
       </p>
       <div className="flex gap-2">
@@ -907,6 +928,8 @@ function RemovedPost({ post }: { post: Post }) {
         what="post"
         actionId={post.removalActionId}
         appealed={post.appealed}
+        appealStatus={post.appealStatus}
+        decisionNote={post.decisionNote}
         canAppeal={post.canAppeal}
         onAppeal={(why) => postService.appeal(post.id, why)}
         onDelete={() => {
@@ -991,12 +1014,12 @@ function RepliesTab() {
       <ul className="space-y-3">
         {replies.map((c) => {
           const post = s.posts.find((p) => p.id === c.postId);
-          const group = s.groups.find((g) => g.id === post?.groupId);
+          const groupName = c.groupName ?? s.groups.find((g) => g.id === post?.groupId)?.name;
           return (
             <li key={c.id}>
               <Panel className="p-5">
                 <p className="text-[13px] text-muted">
-                  {group ? <>{group.name} · </> : null}
+                  {groupName ? <>In {groupName} · </> : null}
                   {ago(c.minutesAgo)}
                   {c.status === "held" && " · Only you can see this for now"}
                 </p>
@@ -1016,6 +1039,8 @@ function RepliesTab() {
                     what="reply"
                     actionId={c.removalActionId}
                     appealed={c.appealed}
+                    appealStatus={c.appealStatus}
+                    decisionNote={c.decisionNote}
                     canAppeal={c.canAppeal}
                     onAppeal={(why) => postService.appealComment(c.id, why)}
                     onDelete={() => {
@@ -1054,7 +1079,8 @@ function GroupsTab() {
       <Panel>
         <ul className="divide-y divide-line">
           {groups.map((g) => {
-            const yours = posts.filter((p) => p.groupId === g.id).length;
+            // The API's count (GET /profile/me/groups); the cached posts in the demo.
+            const yours = s.myPostCounts?.[g.id] ?? posts.filter((p) => p.groupId === g.id).length;
             const muted = s.muted.includes(g.id);
             return (
               <li key={g.id} className="flex items-center gap-4 p-4 sm:px-5">

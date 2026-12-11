@@ -17,12 +17,18 @@ const base: NotificationDto = {
 };
 
 describe("moderation notifications", () => {
-  it("open the Dashboard tab that lists the item the decision is about", () => {
-    expect(toNotification({ ...base, postId: "p", commentId: "c" }).href).toBe(
+  it("open the decision page, as the decision emails do", () => {
+    expect(toNotification(base).href).toBe("/moderation-actions/a-1");
+    expect(toNotification({ ...base, kind: "AppealDecided" }).href).toBe("/moderation-actions/a-1");
+  });
+
+  it("without a decision id, open the Dashboard tab that lists the item", () => {
+    const none = { ...base, moderatorActionId: null };
+    expect(toNotification({ ...none, postId: "p", commentId: "c" }).href).toBe(
       "/dashboard?tab=replies",
     );
-    expect(toNotification({ ...base, postId: "p" }).href).toBe("/dashboard?tab=posts");
-    expect(toNotification(base).href).toBe("/dashboard");
+    expect(toNotification({ ...none, postId: "p" }).href).toBe("/dashboard?tab=posts");
+    expect(toNotification(none).href).toBe("/dashboard");
   });
 
   it("use the PRD's moderation wording", () => {

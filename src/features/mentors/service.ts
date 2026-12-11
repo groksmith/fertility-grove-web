@@ -3,7 +3,7 @@
 
 import { DIAGNOSES, JOURNEY_STAGES, PATHS } from "@/config/options";
 import { loadSession } from "@/features/auth";
-import { codeOf } from "@/lib/api/options";
+import { codeOf, listCodes } from "@/lib/api/options";
 import { refresh } from "@/lib/api/query-client";
 import { attempt, crisisOf, fail, failure, ok, type Result } from "@/lib/api/result";
 import { sampleOnly } from "@/lib/api/samples";
@@ -15,8 +15,18 @@ import { demo } from "./demo";
 import { mentorKeys } from "./hooks";
 
 const after = () => refresh(mentorKeys.mentorships, ["conversations"], ["dashboard"]);
+/** A change to my mentoring shows on my profile and in others' mentor matches. */
+const afterSetup = () => refresh(["members"], ["profile"], mentorKeys.matches);
 
-const inList = (list: readonly string[], v: string) => list.includes(v);
+/** Whether a chosen topic belongs to one of the API's lists (`diagnosis`, `journeyStage`,
+    `pathToParenthood`); the prototype's list while the catalogue hasn't loaded (the demo). */
+const inList = (key: string, fallback: readonly string[], v: string) => {
+  const codes = listCodes(key);
+  return codes.length ? codes.includes(codeOf(v)) : fallback.includes(v);
+};
+
+/** The setup's answer: the Result, plus the fields it refused (bio, helpsWith, agreed). */
+type SetupResult = Result & { errs: Record<string, string> };
 
 export const mentorService = {
   /** POST /members/{handle}/mentor-requests. */
@@ -55,7 +65,8 @@ export const mentorService = {
         ),
       }));
       void after();
-      return ok({ crisis: crisisOf(sent) });
+      // Accepting opens the mentoring conversation; its id lets the screen go straight there.
+      return ok({ id: sent.data.conversationId ?? undefined, crisis: crisisOf(sent) });
     } catch (error) {
       const f = failure(error);
       if (!f.ok) notice(f.error);
@@ -81,10 +92,11 @@ export const mentorService = {
     return r;
   },
 
-  /** PUT /mentorships/{id}/feedback: helpful yes / somewhat / no, and an optional thank-you. */
+  /** PUT /mentorships/{id}/feedback: helpful yes / somewhat / no (or skipped: null), and an
+      optional thank-you. */
   async feedback(
     requestId: string,
-    helpful: "Yes" | "Somewhat" | "No" = "Yes",
+    helpful: "Yes" | "Somewhat" | "No" | null = null,
     thanks = "",
   ): Promise<Result> {
     if (isDemo()) return demoResult(demo.feedback(requestId));
@@ -116,15 +128,16 @@ export const mentorService = {
     return r;
   },
 
-  /** PUT /profile/me/mentoring. Checked here first, so the setup guard gets its answer at once;
-      a refusal from the API (bio crisis words, say) arrives as a toast. */
-  setup(m: { bio: string; helpsWith: string[]; capacity: number; agreed: boolean }) {
-    if (isDemo()) return demoResult(demo.setup(m));
+  /** PUT /profile/me/mentoring. Checked here first, then sent; resolves once the API answers,
+      so "Save and leave" only leaves on success. A refusal (bio crisis words, say) puts the old
+      profile back and is shown as a toast. */
+  async setup(m: { bio: string; helpsWith: string[]; capacity: number; agreed: boolean }) {
+    if (isDemo()) return { errs: {}, ...demoResult(demo.setup(m)) } as SetupResult;
     const errs: Record<string, string> = {};
     if (!m.bio.trim()) errs.bio = MSG.mentorBio;
     if (!m.helpsWith.length) errs.helpsWith = MSG.mentorHelps;
     if (!m.agreed) errs.agreed = MSG.mentorGuidelines;
-    if (Object.keys(errs).length) return { ok: false as const, errs };
+    if (Object.keys(errs).length) return { ok: false, errs } as SetupResult;
     const before = get().me.mentoring;
     set((s) => ({
       ...s,
@@ -139,22 +152,26 @@ export const mentorService = {
         },
       },
     }));
-    void mentorsApi
-      .setup({
+    try {
+      await mentorsApi.setup({
         bio: m.bio.trim(),
-        diagnoses: m.helpsWith.filter((h) => inList(DIAGNOSES, h)).map(codeOf),
-        journeyStages: m.helpsWith.filter((h) => inList(JOURNEY_STAGES, h)).map(codeOf),
-        paths: m.helpsWith.filter((h) => inList(PATHS, h)).map(codeOf),
+        diagnoses: m.helpsWith.filter((h) => inList("diagnosis", DIAGNOSES, h)).map(codeOf),
+        journeyStages: m.helpsWith
+          .filter((h) => inList("journeyStage", JOURNEY_STAGES, h))
+          .map(codeOf),
+        paths: m.helpsWith.filter((h) => inList("pathToParenthood", PATHS, h)).map(codeOf),
         capacity: m.capacity,
         acceptGuidelines: m.agreed,
-      })
-      .then(() => loadSession())
-      .catch((error: unknown) => {
-        set((s) => ({ ...s, me: { ...s.me, mentoring: before } }));
-        const f = failure(error);
-        if (!f.ok) notice(f.error);
       });
-    return { ok: true as const, errs: {} };
+      void loadSession();
+      void afterSetup();
+      return { ok: true, errs: {} } as SetupResult;
+    } catch (error) {
+      set((s) => ({ ...s, me: { ...s.me, mentoring: before } }));
+      const f = failure(error);
+      if (!f.ok) notice(f.error);
+      return { ...f, errs: f.ok ? {} : (f.errs ?? {}) } as SetupResult;
+    }
   },
 
   /** PUT /profile/me/mentoring/paused. */
@@ -162,6 +179,7 @@ export const mentorService = {
     if (isDemo()) return demoResult(demo.setPaused(paused));
     set((s) => ({ ...s, me: { ...s.me, mentoring: { ...s.me.mentoring, paused } } }));
     const r = await attempt(() => mentorsApi.pause(paused));
+    if (r.ok) void afterSetup();
     if (!r.ok) {
       set((s) => ({ ...s, me: { ...s.me, mentoring: { ...s.me.mentoring, paused: !paused } } }));
       notice(r.error);
@@ -187,6 +205,7 @@ export const mentorService = {
       ),
     }));
     void after();
+    void afterSetup();
     await loadSession();
     return r;
   },

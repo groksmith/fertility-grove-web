@@ -1,12 +1,10 @@
 /* Member profiles, search and peer matches, into the member cache the screens read. */
 
-import { badgesOf, memberFromRef, mergeMembers } from "@/lib/api/members";
-import { labelsOf, pronounsText } from "@/lib/api/options";
+import { memberFromProfile, memberFromRef, mergeMembers } from "@/lib/api/members";
 import { useCachedQuery } from "@/lib/api/query";
 import { withSampleMembers } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
 import { type State, useStore } from "@/lib/mock-server";
-import type { Member } from "@/types/domain";
 import { type MemberProfileDto, socialApi } from "./api";
 
 export const socialKeys = {
@@ -16,49 +14,11 @@ export const socialKeys = {
 };
 
 function withProfile(s: State, d: MemberProfileDto): State {
-  const handle = d.handle ?? "";
-  const base = memberFromRef({
-    handle,
-    displayName: d.displayName,
-    avatarCode: d.avatarCode,
-    treeLevel: d.treeLevel,
-    pronouns: pronounsText(d.pronouns),
-  });
-  const had = s.members.find((m) => m.id === base.id);
-  const stages = labelsOf(d.journeyStages);
-  const diagnoses = labelsOf(d.diagnoses);
-  const paths = labelsOf(d.paths);
-  const member: Member = {
-    ...(had ?? base),
-    ...base,
-    apiId: had?.apiId,
-    aboutMe: d.aboutMe ?? undefined,
-    myStory: d.myStory ?? undefined,
-    stages,
-    diagnoses,
-    paths,
-    shareJourney: stages.length + diagnoses.length + paths.length > 0,
-    followers: d.followerCount,
-    badges: [
-      ...(d.teamBadge ? (["team"] as const) : []),
-      ...badgesOf(d.mentor?.badge),
-      ...(d.showsPartnerBadge ? (["partner"] as const) : []),
-    ],
-    canMessage: d.canMessage,
-    canRequestMentor: d.mentor?.canRequest,
-    mentor: d.mentor
-      ? {
-          bio: d.mentor.bio ?? "",
-          helpsWith: labelsOf(d.mentor.helpsWith),
-          // The API only says whether they take requests; full or paused reads as not.
-          capacity: 1,
-          activeMentees: d.mentor.isTakingRequests ? 0 : 1,
-          waiting: 0,
-          paused: !d.mentor.isTakingRequests,
-          placesUnknown: true,
-        }
-      : undefined,
-  };
+  const id = memberFromRef({ handle: d.handle ?? "" }).id;
+  const member = memberFromProfile(
+    d,
+    s.members.find((m) => m.id === id),
+  );
   const others = s.members.filter((m) => m.id !== member.id);
   const following = new Set(s.following);
   if (d.isFollowing) following.add(member.id);

@@ -161,8 +161,50 @@ export const familyService = {
     }
   },
 
+  /** POST /family/shared/{id}/list/history/{versionId}/restore: the owner of a shared list puts
+      an earlier version back (PRD §7a criterion 4). */
+  async restoreList(sharedId: string, versionId: string): Promise<Result> {
+    try {
+      await familyApi.restoreList(sharedId, versionId);
+      void changed();
+      void refresh(["guide"]);
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
+  },
+
+  /** DELETE /family/notes/{id}: removes the note for both partners. */
+  async deleteNote(id: string): Promise<Result> {
+    if (isDemo()) {
+      set((s) => ({
+        ...s,
+        family: {
+          ...s.family,
+          notes: s.family.notes.filter((n) => n.id !== id),
+          items: s.family.items.filter((i) => !(i.kind === "note" && i.refId === id)),
+        },
+      }));
+      return ok();
+    }
+    try {
+      await familyApi.deleteNote(id);
+      void changed();
+      return ok();
+    } catch (e) {
+      return failure(e);
+    }
+  },
+
   /** DELETE /family/past-notes/{id}: a Past family note is the member's own to delete. */
   async deletePast(id: string): Promise<Result> {
+    if (isDemo()) {
+      set((s) => ({
+        ...s,
+        family: { ...s.family, notes: s.family.notes.filter((n) => n.id !== id) },
+      }));
+      return ok();
+    }
     try {
       await familyApi.deletePast(id);
       void changed();

@@ -2,12 +2,16 @@
    restored from before the backend was connected. The service routes here while `isDemo()`; a real
    session never does. */
 
-import { get, type Me, notify, set } from "@/lib/mock-server";
+import { get, type Me, notify, type Result, set } from "@/lib/mock-server";
+import { MSG, TAKEN_HANDLES } from "@/lib/rules/validation";
 
 /* ------------------------------------------------------------- Onboarding */
 
 export const demo = {
-  save(step: number, patch: Partial<Me>, skipped?: string[]) {
+  save(step: number, patch: Partial<Me>, skipped?: string[]): Result | undefined {
+    // The demo's members hold these handles; a real member hears it from the API.
+    if (patch.handle && TAKEN_HANDLES.has(patch.handle))
+      return { ok: false, error: MSG.handleTaken, errs: { handle: MSG.handleTaken } };
     set((s) => ({
       ...s,
       me: {
@@ -22,6 +26,7 @@ export const demo = {
       },
       step: Math.max(s.step, step + 1),
     }));
+    return undefined;
   },
 
   complete() {

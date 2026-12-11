@@ -59,7 +59,14 @@ export default function PartnerInvitePage() {
       footer={
         <p>
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-accent underline">
+          <Link
+            href="/login"
+            // Keep the invite through sign-in, which accepts it right after (PRD §7 criterion 4).
+            onClick={() =>
+              authService.arriveWithInvite("partner", token ?? "", invite.inviterFirstName ?? "")
+            }
+            className="font-semibold text-accent underline"
+          >
             Sign in to accept
           </Link>
         </p>

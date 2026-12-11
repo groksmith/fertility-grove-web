@@ -93,8 +93,11 @@ describe("checks.handle", () => {
     expect(checks.handle("selfharm_club")).toBe(MSG.handleUnavailable);
   });
 
-  it("reports seed handles and extra taken handles as taken", () => {
-    for (const h of TAKEN_HANDLES) expect(checks.handle(h)).toBe(MSG.handleTaken);
+  it("reports only the handles it's told are taken (the API decides for real members)", () => {
+    for (const h of TAKEN_HANDLES) {
+      expect(checks.handle(h)).toBeUndefined();
+      expect(checks.handle(h, TAKEN_HANDLES)).toBe(MSG.handleTaken);
+    }
     expect(checks.handle("new_member", ["new_member"])).toBe(MSG.handleTaken);
     expect(checks.handle("new_member", ["someone_else"])).toBeUndefined();
   });

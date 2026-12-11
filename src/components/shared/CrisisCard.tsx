@@ -3,8 +3,18 @@
 import { MessageCircleHeart, Phone } from "lucide-react";
 import { CRISIS } from "@/config/options";
 
-/** Crisis resources: 988 as buttons and as plain text (PRD §19). */
-export function CrisisCard({ intro, tone = "card" }: { intro?: string; tone?: "card" | "inline" }) {
+/** Crisis resources: 988 as buttons and as plain text (PRD §19). `resources` are the admins'
+    crisis list (GET /crisis-resources), shown as plain text under the buttons; without them the
+    fixed 988 line stands in, so the card works offline. */
+export function CrisisCard({
+  intro,
+  tone = "card",
+  resources = [],
+}: {
+  intro?: string;
+  tone?: "card" | "inline";
+  resources?: string[];
+}) {
   return (
     <div
       role="note"
@@ -40,9 +50,19 @@ export function CrisisCard({ intro, tone = "card" }: { intro?: string; tone?: "c
           Chat online
         </a>
       </div>
-      <p className={`mt-3 text-[13px] ${tone === "card" ? "text-white/80" : "text-muted"}`}>
-        Phone and text: 988. In an emergency, call 911.
-      </p>
+      {resources.length ? (
+        <ul
+          className={`mt-3 space-y-1 text-[13px] ${tone === "card" ? "text-white/80" : "text-muted"}`}
+        >
+          {resources.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`mt-3 text-[13px] ${tone === "card" ? "text-white/80" : "text-muted"}`}>
+          Phone and text: 988. In an emergency, call 911.
+        </p>
+      )}
     </div>
   );
 }

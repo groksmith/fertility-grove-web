@@ -5,7 +5,7 @@ import { journey, person } from "@/features/auth";
 import type { State } from "@/lib/mock-server";
 import { groupOpenToGuests, guestCanRead, publicAuthor, publicPostState } from "@/lib/rules/guests";
 import { matchGroups } from "@/lib/rules/matching";
-import type { Comment, Group, Member, Post } from "@/types/domain";
+import type { Comment, Group, Member, Post, Story } from "@/types/domain";
 
 export const score = (x: { up: number; down: number }) => x.up - x.down;
 
@@ -182,4 +182,13 @@ export function publicPost(s: State, id: string): PublicPost | null {
   );
   if (!post || state === "unavailable") return null;
   return toPublic(s, post, state === "listed");
+}
+
+/** The success stories the For you feed returned (PRD §10 criterion 1), for the feed to show
+    beside its posts. Blocked authors are left out. */
+export function feedStories(s: State): Story[] {
+  return (s.feedStories ?? []).flatMap((id) => {
+    const story = s.stories.find((x) => x.id === id);
+    return story && !s.blocked.includes(story.authorId) ? [story] : [];
+  });
 }

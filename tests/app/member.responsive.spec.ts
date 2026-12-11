@@ -40,8 +40,9 @@ test("People on your path offers Follow, Message and View on one row", async ({ 
 
 test("a page shows its skeleton, not a blank screen, while it loads", async ({ page }) => {
   await signIn(page);
-  // Hold the group's answer back so the page stays pending.
-  await page.route(`**/api/v1/groups/${fixtures.GROUP.id}`, () => {});
+  // Hold every group read back so the page stays pending: the group lists (joined groups,
+  // matches) would otherwise bring this group into the store first, and the page would render.
+  await page.route(/\/api\/v1\/groups(\/|\?|$)/, () => {});
   await page.goto(`/groups/${fixtures.GROUP.id}`);
   await expect(page.locator("main [aria-busy='true']")).toBeVisible();
   await noOverflow(page);

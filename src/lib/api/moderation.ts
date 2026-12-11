@@ -34,6 +34,69 @@ export interface ModeratorActionDto {
   } | null;
 }
 
+/** A decision page's heading and first line, in the words of the backend's emails for the same
+    decision (EmailTemplates.cs, TellMemberOfModeratorActionHandler), so the page and the email
+    match. `until` is the suspension's end, already formatted. */
+export function decisionText(
+  d: Pick<ModeratorActionDto, "action" | "contentKind">,
+  until?: string,
+): { title: string; what: string } {
+  const comment = d.contentKind === "Comment";
+  const thing = comment ? "comments" : "posts";
+  const activity = "About your activity on Fertility Grove";
+  switch (d.action) {
+    case "Suspend":
+      return until
+        ? {
+            title: `Your account is paused until ${until}`,
+            what: `Our team has paused your Fertility Grove account until ${until}.`,
+          }
+        : {
+            title: "Your account is paused",
+            what: "Our team has paused your Fertility Grove account permanently.",
+          };
+    case "RemoveMentorBadge":
+      return {
+        title: "Your mentor badge was removed",
+        what: "Our team has removed your mentor badge, so you can no longer mentor on Fertility Grove. Your mentoring connections and waiting requests have ended.",
+      };
+    case "Remove":
+      return {
+        title: activity,
+        what: `Our team removed one of your ${thing} because it didn't follow our community guidelines.`,
+      };
+    case "HideWhileReviewing":
+      return {
+        title: activity,
+        what: `Our team has hidden one of your ${thing} while we review it.`,
+      };
+    case "MoveToSuccessStories":
+      return {
+        title: activity,
+        what: "Our team moved one of your posts to Success stories, where news like this belongs.",
+      };
+    case "Dismiss":
+      return { title: activity, what: "Our team reviewed a report and took no action." };
+    case "ReachOut":
+      return {
+        title: activity,
+        what: "Our team sent you a private message from the Support account.",
+      };
+    default:
+      return {
+        title: activity,
+        what: "Our team is sending you a warning about something you wrote on Fertility Grove.",
+      };
+  }
+}
+
+/** Where an appeal stands, in the appeal-decision email's words (PRD §15a, §19). */
+export function appealOutcome(status: "Open" | "DecisionStands" | "Reversed" | null | undefined) {
+  if (status === "Reversed") return "We looked again and reversed our decision.";
+  if (status === "DecisionStands") return "We looked again, and our decision stands.";
+  return "We have your appeal. A person on our team will review it, and we'll tell you the decision here and by email.";
+}
+
 /** GET /account/suspension. */
 export interface SuspensionDto {
   isSuspended: boolean;

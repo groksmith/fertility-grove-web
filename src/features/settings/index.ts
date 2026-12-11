@@ -5,6 +5,7 @@ export {
   type DashboardView,
   useDashboard,
   useDashboardCounts,
+  useIsClinician,
   useProfilePreview,
   useSunlightHistory,
 } from "./hooks";

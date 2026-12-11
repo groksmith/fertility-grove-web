@@ -52,6 +52,7 @@ function withThread(s: State, t: ThreadDto, page: number): State {
     edited: !!m.editedAt || undefined,
     deleted: m.isDeleted || undefined,
     attachedPostId: m.post?.postId,
+    canEdit: m.canEdit,
   }));
   // Pages arrive newest first; older pages add to what's loaded, page 1 refreshes the newest.
   const had = s.conversations.find((c) => c.id === t.id);
@@ -92,6 +93,7 @@ function withThread(s: State, t: ThreadDto, page: number): State {
     unread: false,
     messages,
     crisisFlagged: had?.crisisFlagged,
+    canReply: t.canReply,
   };
   return {
     ...s,

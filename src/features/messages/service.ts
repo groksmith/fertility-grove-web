@@ -95,7 +95,15 @@ export const messageService = {
         request: k.request === "incoming" ? undefined : k.request,
         messages: [
           ...k.messages.filter((m) => !m.id.startsWith("preview-")),
-          { id: sent.data.id, from: "me", body: body.trim(), minutesAgo: 0, attachedPostId },
+          {
+            id: sent.data.id,
+            from: "me",
+            body: body.trim(),
+            minutesAgo: 0,
+            attachedPostId,
+            // Just sent: inside the edit window until the next read says otherwise.
+            canEdit: true,
+          },
         ],
       }));
       void refresh(messageKeys.all);

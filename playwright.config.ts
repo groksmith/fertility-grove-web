@@ -9,7 +9,8 @@ import { defineConfig, devices } from "@playwright/test";
 //             persona at /demo, and the state lives in that page's localStorage.
 //
 // Responsive coverage runs the SAME `*.responsive.spec.ts` files across mobile/tablet/desktop via the
-// per-viewport projects below; every other spec runs once on desktop chromium.
+// per-viewport projects below; every other spec runs once on desktop chromium, and the public and
+// core member specs also on WebKit (iPhone) and Firefox.
 
 // Pin a deterministic timezone + locale so date-sensitive rendering is reproducible across machines
 // and CI. Set before Playwright forks its workers so they inherit it.
@@ -22,6 +23,15 @@ const port = Number(process.env.PW_PORT ?? 3100);
 const baseURL = externalBaseUrl ?? `http://localhost:${port}`;
 
 const RESPONSIVE = /\.responsive\.spec\.ts$/;
+
+// The other supported browsers (PRD §21: the latest Chrome, Safari including iPhone, Edge and
+// Firefox) run the signed-out pages and the core member journeys: every route rendering cleanly,
+// signing in, and the API-backed reads. Edge is Chromium, covered by the projects above.
+const CROSS_BROWSER = [
+  /tests\/public\/.*\.spec\.ts$/,
+  /tests\/app\/member-routes\.spec\.ts$/,
+  /tests\/app\/api-data\.spec\.ts$/,
+];
 
 export default defineConfig({
   testDir: "./tests",
@@ -50,6 +60,18 @@ export default defineConfig({
     // separate browser install). Keeps the whole matrix on the one installed engine.
     { name: "tablet", testMatch: RESPONSIVE, use: { ...devices["Galaxy Tab S4"] } },
     { name: "desktop", testMatch: RESPONSIVE, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "webkit-iphone",
+      testMatch: CROSS_BROWSER,
+      testIgnore: RESPONSIVE,
+      use: { ...devices["iPhone 14"] },
+    },
+    {
+      name: "firefox",
+      testMatch: CROSS_BROWSER,
+      testIgnore: RESPONSIVE,
+      use: { ...devices["Desktop Firefox"] },
+    },
   ],
   // Boot the app for local runs on its own port and dist dir, so it never collides with a dev server
   // you already have open on :3000 (two servers sharing `.next/` overwrite each other's manifests).

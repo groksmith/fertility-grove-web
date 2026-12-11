@@ -8,7 +8,6 @@
    apart at the bottom, labelled so nobody mistakes them for the product. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Ban,
@@ -33,16 +32,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { DataExport, DeleteAccount } from "@/components/common/AccountTools";
 import { Name } from "@/components/common/Person";
+import { useSignOut } from "@/components/common/SignOut";
+import { useTurnOffMentoring } from "@/components/common/TurnOffMentoring";
+import { useUnlinkPartner } from "@/components/common/UnlinkPartner";
 import { Avatar, FormField, PageHeader, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Choices } from "@/components/ui/choices";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input, PasswordInput } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import {
@@ -70,6 +71,7 @@ import {
   settingsService,
 } from "@/features/settings";
 import { socialService } from "@/features/social";
+import { communityInfo, hasOption, isOption, OPTION, optionLabels } from "@/lib/api/options";
 import { plural } from "@/lib/format";
 import { type State, useStore } from "@/lib/mock-server";
 import { requestLeave } from "@/lib/navigation-guard";
@@ -108,6 +110,8 @@ function Section({
 
 function Account({ s }: { s: State }) {
   const router = useRouter();
+  // The same confirm (and unsaved-changes check) as the shell's Sign out.
+  const signOut = useSignOut();
   // Errors show on submit and stay until the next one; nothing takes focus.
   const emailForm = useForm({
     resolver: zodResolver(changeEmailSchema),
@@ -126,35 +130,37 @@ function Account({ s }: { s: State }) {
     control: pwForm.control,
     name: ["current", "next", "confirm"],
   });
-  const emailSaved = (value: string, currentPassword: string) => {
-    // PUT /auth/account: the email changes once the link sent to it is opened.
-    void authService.changeEmail(value, currentPassword).then((r) => {
-      if (!r.ok) {
-        const field = r.errs?.currentPassword ? "currentPassword" : "email";
-        emailForm.setError(field, { message: r.errs?.[field] ?? r.error });
-        return;
-      }
-      toast(
-        `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
-      );
-      emailForm.reset({ email: "", currentPassword: "" });
-    });
+  /** PUT /auth/account: the email changes once the link sent to it is opened. Resolves to
+      whether the API took it, so "Save and leave" only leaves after it did. */
+  const emailSaved = async (value: string, currentPassword: string) => {
+    const r = await authService.changeEmail(value, currentPassword);
+    if (!r.ok) {
+      const field = r.errs?.currentPassword ? "currentPassword" : "email";
+      emailForm.setError(field, { message: r.errs?.[field] ?? r.error });
+      return false;
+    }
+    toast(
+      `We sent a confirmation link to ${value.trim().toLowerCase()}. Your email changes once you open it.`,
+    );
+    emailForm.reset({ email: "", currentPassword: "" });
+    return true;
   };
+  // TODO(api): no change-password endpoint yet (Jira FG-54). Members see the form disabled with
+  // a note; the offline demo keeps the prototype's behaviour.
+  const pwReady = !!s.demo;
   const pwSaved = () => {
-    // TODO(api): no change-password endpoint yet (Jira FG-54); the form stays a prototype.
     pwForm.reset({ current: "", next: "", confirm: "" });
     toast("Password changed. You've been signed out on other devices.");
   };
-  /* "Save and leave" in the unsaved-changes dialog needs an answer at once, so these validate
-     synchronously against the same schemas. */
+  /* "Save and leave" in the unsaved-changes dialog checks the same schemas first, then waits for
+     the API. */
   const saveEmail = () => {
     const errs = firstErrors(changeEmailSchema, emailForm.getValues());
     emailForm.clearErrors();
     for (const [name, message] of Object.entries(errs))
       if (message) emailForm.setError(name as "email" | "currentPassword", { message });
-    if (Object.keys(errs).length) return false;
-    emailSaved(emailForm.getValues("email"), emailForm.getValues("currentPassword"));
-    return true;
+    if (Object.keys(errs).length) return Promise.resolve(false);
+    return emailSaved(emailForm.getValues("email"), emailForm.getValues("currentPassword"));
   };
   const savePw = () => {
     const errs = firstErrors(changePasswordSchema, pwForm.getValues());
@@ -169,7 +175,7 @@ function Account({ s }: { s: State }) {
   const pwDirty = !!(current || next || confirm);
   const guard = useUnsavedGuard({
     dirty: emailDirty || pwDirty,
-    onSave: () => (emailDirty ? saveEmail() : true) && (pwDirty ? savePw() : true),
+    onSave: async () => (emailDirty ? await saveEmail() : true) && (pwDirty ? savePw() : true),
   });
   return (
     <Section
@@ -180,7 +186,12 @@ function Account({ s }: { s: State }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[14px] text-muted">Email</p>
-          <p className="text-[15px] font-semibold">{s.me.email}</p>
+          <p className="text-[15px] font-semibold break-all">{s.me.email}</p>
+          {s.pendingEmail && s.pendingEmail !== s.me.email && (
+            <p className="mt-1 text-[14px] break-all text-ink-soft">
+              Waiting for you to confirm {s.pendingEmail}
+            </p>
+          )}
         </div>
         <LinkButton href="/dashboard?edit=1" variant="secondary" size="sm">
           Edit profile
@@ -218,34 +229,48 @@ function Account({ s }: { s: State }) {
         </Button>
       </form>
       <form className="space-y-4 border-t border-line pt-5" onSubmit={pwForm.handleSubmit(pwSaved)}>
-        <FormField
-          form={pwForm}
-          name="current"
-          kind="password"
-          label="Current password"
-          className="max-w-md"
-          autoComplete="current-password"
-        />
-        <FormField
-          form={pwForm}
-          name="next"
-          kind="password"
-          label="New password"
-          hint="8 to 64 characters."
-          className="max-w-md"
-          autoComplete="new-password"
-        />
-        <FormField
-          form={pwForm}
-          name="confirm"
-          kind="password"
-          label="Confirm new password"
-          className="max-w-md"
-          autoComplete="new-password"
-        />
-        <Button type="submit" variant="secondary">
-          Change password
-        </Button>
+        {!pwReady && (
+          <p className="max-w-md text-[14px] leading-relaxed text-ink-soft">
+            Changing your password here is coming soon. Until then, you can{" "}
+            <Link
+              href="/forgot-password"
+              className="font-semibold text-ink underline underline-offset-2"
+            >
+              reset it by email
+            </Link>
+            .
+          </p>
+        )}
+        <fieldset disabled={!pwReady} className="space-y-4 disabled:opacity-60">
+          <FormField
+            form={pwForm}
+            name="current"
+            kind="password"
+            label="Current password"
+            className="max-w-md"
+            autoComplete="current-password"
+          />
+          <FormField
+            form={pwForm}
+            name="next"
+            kind="password"
+            label="New password"
+            hint="8 to 64 characters."
+            className="max-w-md"
+            autoComplete="new-password"
+          />
+          <FormField
+            form={pwForm}
+            name="confirm"
+            kind="password"
+            label="Confirm new password"
+            className="max-w-md"
+            autoComplete="new-password"
+          />
+          <Button type="submit" variant="secondary">
+            Change password
+          </Button>
+        </fieldset>
       </form>
       <div className="flex flex-wrap gap-2 border-t border-line pt-5">
         <Button
@@ -259,17 +284,12 @@ function Account({ s }: { s: State }) {
         >
           Sign out of all devices
         </Button>
-        <Button
-          variant="ghost"
-          onClick={async () => {
-            await authService.signOut();
-            router.replace("/login");
-          }}
-        >
+        <Button variant="ghost" onClick={signOut.ask}>
           Sign out
         </Button>
       </div>
       {guard.ui}
+      {signOut.ui}
     </Section>
   );
 }
@@ -348,7 +368,7 @@ function Journey({ s }: { s: State }) {
   const [nextDate, setNextDate] = useState(me.nextDate);
   const [other, setOther] = useState(me.otherDiagnosis);
   const [otherError, setOtherError] = useState<string>();
-  const treating = stages.includes("Pursuing treatment");
+  const treating = hasOption(stages, OPTION.pursuingTreatment);
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const dirty =
     me.healthConsent &&
@@ -357,25 +377,30 @@ function Journey({ s }: { s: State }) {
       !same(dx, me.diagnoses) ||
       !same(paths, me.paths) ||
       (treating && nextDate !== me.nextDate) ||
-      (dx.includes("Other") && other !== me.otherDiagnosis));
-  const save = () => {
+      (hasOption(dx, OPTION.other) && other !== me.otherDiagnosis));
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     if (!stages.length) {
       toast(MSG.selectOne);
       return false;
     }
-    if (dx.includes("Other") && !other.trim()) {
+    if (hasOption(dx, OPTION.other) && !other.trim()) {
       setOtherError(MSG.otherDiagnosis);
       return false;
     }
     setOtherError(undefined);
-    void settingsService.update({
+    const r = await settingsService.update({
       stages,
       treatments: treating ? treat : [],
       nextDate: treating ? nextDate : "",
       diagnoses: dx,
-      otherDiagnosis: dx.includes("Other") ? other.trim() : "",
+      otherDiagnosis: hasOption(dx, OPTION.other) ? other.trim() : "",
       paths,
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your matches will refresh.");
     return true;
   };
@@ -413,7 +438,7 @@ function Journey({ s }: { s: State }) {
     >
       <Choices
         legend="Where are you in your journey?"
-        options={JOURNEY_STAGES}
+        options={optionLabels("journeyStage", JOURNEY_STAGES)}
         value={stages}
         onChange={setStages}
         multi
@@ -423,7 +448,7 @@ function Journey({ s }: { s: State }) {
         <>
           <Choices
             legend="Which treatment"
-            options={TREATMENTS}
+            options={optionLabels("treatment", TREATMENTS)}
             value={treat}
             onChange={setTreat}
             multi
@@ -441,20 +466,20 @@ function Journey({ s }: { s: State }) {
       )}
       <Choices
         legend="Diagnosis"
-        options={DIAGNOSES}
+        options={optionLabels("diagnosis", DIAGNOSES)}
         value={dx}
         onChange={setDx}
         multi
         columns={2}
       />
-      {dx.includes("Other") && (
+      {hasOption(dx, OPTION.other) && (
         <Field label="Other diagnosis" error={otherError} className="max-w-md">
           <Input value={other} maxLength={100} onChange={(e) => setOther(e.target.value)} />
         </Field>
       )}
       <Choices
         legend="Path to parenthood"
-        options={PATHS}
+        options={optionLabels("pathToParenthood", PATHS)}
         value={paths}
         onChange={setPaths}
         multi
@@ -475,13 +500,14 @@ function AboutYou({ s }: { s: State }) {
   const [ageRange, setAgeRange] = useState(me.ageRange);
   const [zip, setZip] = useState(me.zip);
   const [errs, setErrs] = useState<{ gender?: string; genderSelf?: string; zip?: string }>({});
-  const self = gender === "Prefer to self-describe";
+  const self = isOption(gender, OPTION.selfDescribe);
   const dirty =
     gender !== me.gender ||
     (self && genderSelf !== me.genderSelf) ||
     ageRange !== me.ageRange ||
     zip !== me.zip;
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     const next = {
       gender: gender ? undefined : MSG.gender,
       genderSelf: self && !genderSelf.trim() ? MSG.genderSelf : undefined,
@@ -489,12 +515,16 @@ function AboutYou({ s }: { s: State }) {
     };
     setErrs(next);
     if (next.gender || next.genderSelf || next.zip) return false;
-    void settingsService.update({
+    const r = await settingsService.update({
       gender,
       genderSelf: self ? genderSelf.trim() : "",
       ageRange,
       zip: zip.trim(),
     });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your matches will refresh.");
     return true;
   };
@@ -507,7 +537,7 @@ function AboutYou({ s }: { s: State }) {
     >
       <Choices
         legend="Gender identity"
-        options={GENDERS}
+        options={optionLabels("genderIdentity", GENDERS)}
         value={gender ? [gender] : []}
         onChange={([g]) => setGender(g ?? "")}
         error={errs.gender}
@@ -526,7 +556,7 @@ function AboutYou({ s }: { s: State }) {
         <Field label="Age range" optional hint="Never shown.">
           <Select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
             <option value="">Choose</option>
-            {AGE_RANGES.map((a) => (
+            {optionLabels("ageRange", AGE_RANGES).map((a) => (
               <option key={a}>{a}</option>
             ))}
           </Select>
@@ -553,19 +583,24 @@ function AboutYou({ s }: { s: State }) {
 
 /* Your community (PRD §5, §8): switch between the two at any time. */
 function Community({ s }: { s: State }) {
-  const names = {
-    womens: COMMUNITIES.womens.name,
-    partners: COMMUNITIES.partners.name,
-  } as const;
+  // The names and descriptions the admins gave the two communities (GET /onboarding/options).
+  const womens = communityInfo("womens", COMMUNITIES.womens);
+  const partners = communityInfo("partners", COMMUNITIES.partners);
+  const names = { womens: womens.name, partners: partners.name } as const;
   const current = s.me.community ? names[s.me.community] : "";
   const [pick, setPick] = useState<string>(current);
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     const key = pick === names.partners ? "partners" : pick === names.womens ? "womens" : "";
     if (!key) {
       toast(MSG.community);
       return false;
     }
-    void settingsService.update({ community: key });
+    const r = await settingsService.update({ community: key });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast(`You're in the ${pick}.`);
     return true;
   };
@@ -582,13 +617,7 @@ function Community({ s }: { s: State }) {
         value={pick ? [pick] : []}
         onChange={([c]) => setPick(c ?? "")}
         columns={1}
-        hint={
-          pick === names.partners
-            ? COMMUNITIES.partners.blurb
-            : pick
-              ? COMMUNITIES.womens.blurb
-              : undefined
-        }
+        hint={pick === names.partners ? partners.blurb : pick ? womens.blurb : undefined}
       />
       <Button onClick={save}>Save community</Button>
       {guard.ui}
@@ -604,13 +633,21 @@ function LookingFor({ s }: { s: State }) {
   const [error, setError] = useState<string>();
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const dirty = !same(looking, me.lookingFor) || style !== (me.connectStyle[0] ?? "");
-  const save = () => {
+  // Resolves once the API took it: "Save and leave" waits, and stays on a refusal.
+  const save = async () => {
     if (!looking.length) {
       setError(MSG.lookingFor);
       return false;
     }
     setError(undefined);
-    void settingsService.update({ lookingFor: looking, connectStyle: style ? [style] : [] });
+    const r = await settingsService.update({
+      lookingFor: looking,
+      connectStyle: style ? [style] : [],
+    });
+    if (!r.ok) {
+      toast(r.error);
+      return false;
+    }
     toast("Saved. Your suggestions will refresh.");
     return true;
   };
@@ -624,14 +661,14 @@ function LookingFor({ s }: { s: State }) {
       <Choices
         legend="I'm looking for"
         multi
-        options={LOOKING_FOR}
+        options={optionLabels("lookingFor", LOOKING_FOR)}
         value={looking}
         onChange={setLooking}
         error={error}
       />
       <Choices
         legend="How I like to connect"
-        options={CONNECT_STYLES}
+        options={optionLabels("connectPreference", CONNECT_STYLES)}
         value={style ? [style] : []}
         onChange={([c]) => setStyle(c ?? "")}
         hint="Optional."
@@ -744,6 +781,9 @@ function Notifications({ s }: { s: State }) {
 
 function Partner({ s }: { s: State }) {
   const p = s.partner;
+  const unlink = useUnlinkPartner(p.firstName);
+  // Every pending invite (the API keeps up to 10); the demo has its one.
+  const pending = p.invites ?? (p.invite?.status === "pending" ? [p.invite] : []);
   return (
     <Section
       id="partner"
@@ -754,22 +794,53 @@ function Partner({ s }: { s: State }) {
         <p className="text-[15px]">
           You&apos;re linked with <strong>{p.firstName}</strong>.
         </p>
-      ) : p.invite?.status === "pending" ? (
-        <p className="text-[15px]">
-          Invite pending for <strong>{p.invite.email}</strong>.
-        </p>
+      ) : pending.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {pending.map((inv) => (
+            <li key={inv.id ?? inv.email} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <p className="min-w-0 text-[15px] [overflow-wrap:anywhere]">
+                Invite pending for <strong>{inv.email}</strong>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={inv.resends >= 3}
+                  onClick={async () => {
+                    const r = await partnerService.resend(inv.id);
+                    toast(r.ok ? "Invite sent again" : r.error);
+                  }}
+                >
+                  Resend
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => partnerService.cancel(inv.id)}>
+                  Cancel invite
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="text-[15px] text-ink-soft">You haven&apos;t linked a partner.</p>
       )}
-      <LinkButton href="/family" variant="secondary">
-        {p.linked ? "Open family space" : "Invite or manage"}
-      </LinkButton>
+      <div className="flex flex-wrap gap-2">
+        <LinkButton href="/family" variant="secondary">
+          {p.linked ? "Open family space" : "Invite or manage"}
+        </LinkButton>
+        {p.linked && (
+          <Button variant="ghost" onClick={unlink.ask}>
+            Unlink
+          </Button>
+        )}
+      </div>
+      {unlink.ui}
     </Section>
   );
 }
 
 function Mentoring({ s }: { s: State }) {
   const m = s.me.mentoring;
+  const turnOff = useTurnOffMentoring();
   return (
     <Section
       id="mentoring"
@@ -787,13 +858,7 @@ function Mentoring({ s }: { s: State }) {
             <LinkButton href="/mentors/setup" variant="secondary">
               Edit mentor profile
             </LinkButton>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                mentorService.turnOff();
-                toast("Mentoring turned off");
-              }}
-            >
+            <Button variant="ghost" onClick={turnOff.ask}>
               Turn off mentoring
             </Button>
           </div>
@@ -803,6 +868,7 @@ function Mentoring({ s }: { s: State }) {
           Set up mentoring
         </LinkButton>
       )}
+      {turnOff.ui}
     </Section>
   );
 }
@@ -859,149 +925,25 @@ function Blocked({ s }: { s: State }) {
 }
 
 function Data({ s }: { s: State }) {
-  // GET /profile/me/data-exports/latest on opening; the file needs the password again.
-  const query = useQuery({
-    queryKey: ["profile", "data-export"],
-    queryFn: () => settingsService.exportStatus(),
-    // Only for a real session; the demo personas have no account to export.
-    enabled: s.session === "ready",
-  });
-  const [ask, setAsk] = useState(false);
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const status = s.session === "ready" && query.isPending ? null : s.dataExport;
   return (
     <Section
       id="data"
       title="Download my data"
       description="A JSON and HTML copy of everything you've shared. We email you when it's ready; the link works for 7 days after you sign in again."
     >
-      {status === null && <Skeleton className="h-11 w-44 rounded-full" />}
-      {status === "none" && (
-        <Button variant="secondary" onClick={() => settingsService.requestExport()}>
-          <Download size={16} /> Request my data
-        </Button>
-      )}
-      {status === "preparing" && (
-        <p className="text-[15px]" aria-live="polite">
-          <strong>Preparing your file.</strong>{" "}
-          <span className="text-ink-soft">We&apos;ll email you when it&apos;s ready.</span>
-        </p>
-      )}
-      {status === "ready" && (
-        <div aria-live="polite">
-          <p className="text-[15px]">
-            <strong>Your file is ready.</strong>{" "}
-            <span className="text-ink-soft">Available for 7 days.</span>
-          </p>
-          <Button className="mt-3" variant="secondary" onClick={() => setAsk(true)}>
-            <Download size={16} /> Download
-          </Button>
-        </div>
-      )}
-      <Dialog
-        open={ask}
-        onClose={() => {
-          setAsk(false);
-          setPassword("");
-          setError(undefined);
-        }}
-        title="Enter your password"
-        description="For your safety, we ask for your password before handing over your data."
-      >
-        <form
-          noValidate
-          className="space-y-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!password) return setError("Enter your current password.");
-            setBusy(true);
-            const r = await settingsService.downloadExport(password);
-            setBusy(false);
-            if (!r.ok) return setError(r.error);
-            setAsk(false);
-            setPassword("");
-            setError(undefined);
-          }}
-        >
-          <Field label="Current password" error={error}>
-            <PasswordInput
-              value={password}
-              autoComplete="current-password"
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            <Download size={16} /> Download
-          </Button>
-        </form>
-      </Dialog>
+      <DataExport s={s} />
     </Section>
   );
 }
 
-function DeleteAccount({ s }: { s: State }) {
-  // The pop-up warns about purchased credits (PRD §4): the real balance, from GET /credits.
-  useCredits();
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [posts, setPosts] = useState(true);
-  const [understand, setUnderstand] = useState(false);
-  const purchased = s.credits.purchased;
+function DeleteAccountSection({ s }: { s: State }) {
   return (
     <Section
       id="delete"
       title="Delete my account"
       description="You have 14 days to change your mind. After that, your data is removed and your handle is retired."
     >
-      <Button variant="danger" onClick={() => setOpen(true)}>
-        Delete my account
-      </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Delete your account?">
-        <div className="space-y-4 text-[15px] leading-relaxed text-ink-soft">
-          <p>
-            Your profile, posts, comments and anything shared with your partner are hidden right
-            away. Sign in within 14 days to restore everything. After 14 days it&apos;s removed for
-            good.
-          </p>
-          {purchased > 0 && (
-            <div className="rounded-[14px] bg-danger-soft p-4">
-              <p className="font-semibold text-danger">
-                You have {purchased} purchased credits. They will be lost.
-              </p>
-              <div className="mt-3">
-                <Checkbox checked={understand} onChange={setUnderstand}>
-                  I understand
-                </Checkbox>
-              </div>
-            </div>
-          )}
-          <Checkbox checked={posts} onChange={setPosts}>
-            Also delete my posts and comments
-          </Checkbox>
-          <p className="text-[13px] text-muted">
-            {posts
-              ? "Replies from others stay under “This post was deleted”."
-              : "Your posts stay, shown as “Deleted member”."}
-          </p>
-        </div>
-        <div className="mt-6 flex gap-2">
-          <Button
-            variant="danger"
-            disabled={purchased > 0 && !understand}
-            onClick={async () => {
-              const r = await settingsService.deleteAccount(posts);
-              if (r.ok) router.push("/restore");
-            }}
-          >
-            Delete my account
-          </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-        </div>
-      </Dialog>
+      <DeleteAccount s={s} />
     </Section>
   );
 }
@@ -1214,7 +1156,10 @@ const GROUPS: { heading: string; items: Item[] }[] = [
         id: "community",
         label: "Your community",
         Icon: Trees,
-        status: (s) => (s.me.community ? COMMUNITIES[s.me.community].name : "Not chosen"),
+        status: (s) =>
+          s.me.community
+            ? communityInfo(s.me.community, COMMUNITIES[s.me.community]).name
+            : "Not chosen",
       },
       {
         id: "looking",
@@ -1401,7 +1346,7 @@ export default function SettingsPage() {
       case "data":
         return <Data s={s} />;
       case "delete":
-        return <DeleteAccount s={s} />;
+        return <DeleteAccountSection s={s} />;
       case "prototype":
         return s.demo ? <PrototypeTools s={s} /> : <Account s={s} />;
       default:

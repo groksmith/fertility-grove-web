@@ -4,13 +4,13 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type GroupDto, toGroup } from "@/lib/api/content";
 import { minutesSince, postType, source } from "@/lib/api/enums";
-import { badgesOf, memberFromRef } from "@/lib/api/members";
+import { badgesOf, memberFromRef, withClinician } from "@/lib/api/members";
 import { labelsOf } from "@/lib/api/options";
 import { isApiId, withSampleGroups } from "@/lib/api/samples";
 import { ApiRequestError } from "@/lib/http";
 import { get } from "@/lib/mock-server";
 import type { Group } from "@/types/domain";
-import { postsApi, type VisitorPostDto } from "./api";
+import { type PublicPostDto, postsApi, type VisitorPostDto } from "./api";
 import { guestGroups, type PublicPost, publicFeed, publicGroup, publicPost } from "./selectors";
 
 /** The prototype's community, for visitors while the API has no public groups or posts yet. */
@@ -36,6 +36,7 @@ export function toPublicPost(v: VisitorPostDto, listed: boolean, group?: Group):
     displayName: v.authorDisplayName,
     treeLevel: v.authorTreeLevel,
     pronouns: v.authorPronouns,
+    credentials: v.authorClinicianCredentials,
   });
   return {
     post: {
@@ -60,9 +61,37 @@ export function toPublicPost(v: VisitorPostDto, listed: boolean, group?: Group):
       commentCount: v.replyCount,
     },
     group: group ?? stubGroup(v.groupId, v.groupName),
-    author: { ...author, badges: badgesOf(v.authorBadge), unavailable: undefined },
+    author: {
+      ...author,
+      badges: withClinician(badgesOf(v.authorBadge), v.authorClinicianCredentials),
+      unavailable: undefined,
+    },
     replies: v.replyCount,
     listed,
+  };
+}
+
+/** A shared post with no visitor view (a link-only share): the top-level fields the share link
+    carries, in the visitor shape. */
+export function fromShare(p: PublicPostDto): VisitorPostDto {
+  return {
+    id: p.id,
+    groupId: "",
+    groupName: p.groupName,
+    type: p.type ?? "JustSharing",
+    title: p.title,
+    body: p.body ?? null,
+    source: "",
+    sourceLink: null,
+    topicTags: [],
+    authorDisplayName: p.authorDisplayName ?? null,
+    authorTreeLevel: "Seed",
+    authorPronouns: null,
+    authorBadge: null,
+    score: p.score ?? 0,
+    replyCount: 0,
+    isEdited: p.isEdited ?? false,
+    createdAt: p.createdAt ?? new Date().toISOString(),
   };
 }
 
@@ -130,7 +159,9 @@ export function usePublicPost(id: string) {
     queryFn: async () => {
       if (!isApiId(id)) return publicPost(samples(), id);
       const p = await orNull(() => postsApi.publicPost(id));
-      return p?.visitor ? toPublicPost(p.visitor, p.shownToVisitors) : null;
+      if (!p) return null;
+      if (p.visitor) return toPublicPost(p.visitor, p.shownToVisitors);
+      return p.title || p.body ? toPublicPost(fromShare(p), p.shownToVisitors) : null;
     },
     enabled: !!id,
   });

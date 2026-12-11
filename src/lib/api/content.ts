@@ -33,6 +33,10 @@ export interface PostSummaryDto {
   authorDisplayName: string | null;
   authorHandle: string | null;
   authorTreeLevel: string;
+  /** Set when the author is a verified clinician. */
+  authorClinicianCredentials?: string | null;
+  /** A question a verified clinician has answered (PRD §9). */
+  isClinicianAnswered?: boolean;
   isMine: boolean;
   score: number;
   commentCount: number;
@@ -53,6 +57,8 @@ export interface CommentDto {
   authorDisplayName: string | null;
   authorHandle: string | null;
   authorTreeLevel: string;
+  /** Set when the author is a verified clinician. */
+  authorClinicianCredentials?: string | null;
   isMine: boolean;
   score: number;
   myVote: string | null;
@@ -100,11 +106,15 @@ const authorOf = (x: {
   authorHandle: string | null;
   authorDisplayName: string | null;
   authorTreeLevel: string;
+  authorClinicianCredentials?: string | null;
   isMine: boolean;
 }): MemberRef => ({
   handle: x.authorHandle,
   displayName: x.authorDisplayName,
   treeLevel: x.authorTreeLevel,
+  ...(x.authorClinicianCredentials !== undefined
+    ? { credentials: x.authorClinicianCredentials }
+    : {}),
   isMe: x.isMine,
 });
 
@@ -135,6 +145,7 @@ export function toPost(p: PostSummaryDto): Post {
     status: contentStatus(p.status),
     removalActionId: p.removalActionId ?? undefined,
     commentCount: p.commentCount,
+    clinicianAnswered: p.isClinicianAnswered,
   };
 }
 

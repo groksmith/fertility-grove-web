@@ -7,7 +7,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AuthFrame, GoogleMark } from "@/components/common/AuthFrame";
 import { FormField, FormSkeleton } from "@/components/shared";
@@ -64,6 +64,13 @@ export default function SignupPage() {
     form.setValue("google", next === "google");
     form.clearErrors();
   };
+
+  // Sent here by the sign-in screen's Google button with a new Google email (?google=1): open
+  // straight on the Google sign-up, which only needs the two toggles.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on arrival.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("google") === "1") switchMode("google");
+  }, []);
 
   const submit = form.handleSubmit(async (values) => {
     const r: SignUpResult = await authService.signUp(values);

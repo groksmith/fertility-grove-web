@@ -4,6 +4,7 @@ Frontend integration reference for the Fertility Grove public API, one section p
 
 ## Contents
 
+- [Calling the API from the browser](#calling-the-api-from-the-browser) — read first
 - [Option lists and codes](#option-lists-and-codes) — read first
 - [Sign-in safety](#sign-in-safety)
 - [Account deletion](#account-deletion)
@@ -23,6 +24,108 @@ Frontend integration reference for the Fertility Grove public API, one section p
 - [Crisis check](#crisis-check)
 - [Admin panel](#admin-panel)
 - [Grove Guide](#grove-guide)
+
+---
+
+## Calling the API from the browser
+
+How the web apps reach the API: origins, cookies, CSRF and the response headers they can read.
+Changed in PR #22 (`fix/cors-frontend-origins`).
+
+### Where things live
+
+| Environment | API | Web apps allowed by CORS |
+|---|---|---|
+| Development | `http://localhost:5000` | `http://localhost:3000`, `http://localhost:3001`, `http://127.0.0.1:3000`, `http://127.0.0.1:3001` |
+| Staging | `https://api.fertilitygrove.click` | `https://www.fertilitygrove.click`, `https://fertilitygrove.click`, `https://admin.fertilitygrove.click`, `http://localhost:3000` (see below) |
+| Production | `https://api.fertilitygrove.com` | `https://www.fertilitygrove.com`, `https://fertilitygrove.com`, `https://admin.fertilitygrove.com` |
+
+Any other origin gets no `Access-Control-Allow-Origin`, so the browser blocks the response. A new
+origin (another port in development, a preview domain) has to be added on the backend first
+(`Cors:ExtraOrigins`). Calls made from the Next.js server (SSR, route handlers) are not subject to
+CORS.
+
+Development serves plain http and no longer redirects to `https://localhost:5001`: call
+`http://localhost:5000`.
+
+#### Running the web app on `localhost:3000` against staging
+
+CORS allows it, but **cookie sign-in does not work** from there: `localhost` and
+`api.fertilitygrove.click` are different sites, so the browser does not send the `SameSite=Lax`
+cookies, and the web app cannot read `csrf_token` (it belongs to `.fertilitygrove.click`). Use
+bearer tokens instead:
+
+1. `POST /api/v1/auth/login` (or `/auth/google`) returns `accessToken` and `refreshToken` in the
+   body. Keep them in memory (or `sessionStorage` for local work only).
+2. Send `Authorization: Bearer <accessToken>` on every request. Bearer requests skip the CSRF check,
+   so no `X-CSRF-Token` is needed.
+3. On 401, `POST /api/v1/auth/refresh-token` with `{ "refreshToken": "..." }` in the body; it
+   returns a new pair (the refresh token rotates, so replace both).
+
+Only staging allows `localhost:3000`; production never does. The deployed web apps keep using
+cookies. Against a local API (`make run-api`) cookies work as usual, since both run on `localhost`.
+
+### Cookies and credentials
+
+- Send every browser request with `credentials: 'include'` (`withCredentials: true` in axios).
+  Without it the auth cookies are neither sent nor stored.
+- Sign-in sets these cookies, `SameSite=Lax`, `Secure` outside development:
+
+| Cookie | Readable by JS | Path | Use |
+|---|---|---|---|
+| `access_token` | No (HttpOnly) | `/` | Authenticates every request |
+| `refresh_token` | No (HttpOnly) | `/api/v1/auth` | Sent only to refresh and logout |
+| `csrf_token` | **Yes** | `/` | Echo it in `X-CSRF-Token` on writes |
+| `device_id` | No (HttpOnly) | `/api/v1/auth` | New sign-in email only ([Sign-in safety](#sign-in-safety)) |
+
+- In staging and production the cookies are set on the parent domain (`.fertilitygrove.click`,
+  `.fertilitygrove.com`), so `www.` and `admin.` both see them, and both apps share one sign-in.
+  This is what lets the web app read `csrf_token` from `document.cookie` even though the API is on
+  `api.`. In development they are host-only on `localhost`, which every port shares.
+- Since this change, anyone signed in on staging before it may hold old `api.`-only cookies next to
+  the new ones. Signing out once (or clearing the site's cookies) fixes it.
+
+### CSRF
+
+A request authenticated by the `access_token` cookie (no `Authorization` header) with an unsafe
+method (`POST`, `PUT`, `PATCH`, `DELETE`) needs the header `X-CSRF-Token` equal to the `csrf_token`
+cookie. Without it: **403** `title: "CSRF validation failed."` (not ProblemDetails from the usual
+pipeline, but the same shape). Read the cookie on each write rather than caching it: sign-in and
+refresh issue a new one. Bearer-token requests skip the check.
+
+```ts
+function csrfHeader(): Record<string, string> {
+  const token = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)?.[1];
+  return token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {};
+}
+
+await fetch(`${API}/api/v1/posts`, {
+  method: 'POST',
+  credentials: 'include',
+  headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+  body: JSON.stringify(input),
+});
+```
+
+### Response headers the web app can read
+
+Browsers hide cross-origin response headers unless the API exposes them. These are exposed:
+
+| Header | When |
+|---|---|
+| `Location` | `201 Created` responses |
+| `Content-Disposition` | File downloads; the data export's file name ([Data export](#data-export)) |
+| `Retry-After` | `429` from a rate limit, in seconds |
+| `X-Show-Crisis-Resources` | Any response that should show crisis resources ([Crisis check](#crisis-check)) |
+
+Error responses (4xx, 5xx) carry the CORS headers too, so the ProblemDetails body is readable: a
+real "network error" means the origin is not allowed or the API is unreachable, not a failed
+request.
+
+### Preflights
+
+A JSON request with `credentials` and `X-CSRF-Token` triggers a preflight `OPTIONS`. The API answers
+it with 204 and the browser caches the answer for 10 minutes per URL.
 
 ---
 

@@ -51,5 +51,24 @@ export function progress(level: TreeLevel, sunlight: number) {
   return Math.max(0, Math.min(1, (sunlight - here.at) / (next.at - here.at)));
 }
 
+/** The next level, its threshold and the progress toward it (0–1). */
+export interface NextLevel {
+  level: TreeLevel;
+  at: number;
+  progress: number;
+}
+
+/** Where the member stands toward the next level: the API's answer when there is one (it knows
+    thresholds an admin changed; `null` at the top), else the PRD's thresholds above. */
+export function towardNext(
+  level: TreeLevel,
+  sunlight: number,
+  fromApi?: NextLevel | null,
+): NextLevel | null {
+  if (fromApi !== undefined) return fromApi;
+  const next = nextLevel(level);
+  return next ? { level: next.level, at: next.at, progress: progress(level, sunlight) } : null;
+}
+
 export const canMentor = (level: TreeLevel, founding: boolean) =>
   founding || levelIndex(level) >= levelIndex("Blossom Tree");

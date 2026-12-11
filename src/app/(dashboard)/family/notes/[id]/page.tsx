@@ -5,13 +5,14 @@
    before an unlink are read-only. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, Copy, History, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { DetailSkeleton, EmptyState, FormField, useUnsavedGuard } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import {
@@ -21,6 +22,7 @@ import {
   useFamilyNote,
   usePastNote,
 } from "@/features/family";
+import { useCopy } from "@/hooks/useCopy";
 import { timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
 
@@ -33,6 +35,9 @@ export default function FamilyNotePage() {
   const note = useStore((s) => s.family.notes.find((n) => n.id === id && !!n.past === past));
   const partner = useStore((s) => s.partner.firstName || "Your partner");
   const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const router = useRouter();
+  const [, copy] = useCopy();
   // Errors show on save, stay until the next save (even across Cancel and Edit), and never
   // move focus.
   const form = useForm({
@@ -42,15 +47,15 @@ export default function FamilyNotePage() {
     shouldFocusError: false,
   });
   const [title, body] = useWatch({ control: form.control, name: ["title", "body"] });
-  const save = (values: FamilyNoteInput) => {
+  /** Resolves once the API took the note; a refusal keeps the editor open. */
+  const save = async (values: FamilyNoteInput) => {
     if (!note) return false;
-    void familyService
-      .editNote(note.id, values.title.trim(), values.body.trim())
-      .then((r) => toast(r.ok ? "Note saved" : r.error));
-    setEditing(false);
-    return true;
+    const r = await familyService.editNote(note.id, values.title.trim(), values.body.trim());
+    toast(r.ok ? "Note saved" : r.error);
+    if (r.ok) setEditing(false);
+    return r.ok;
   };
-  /** The guard's Save: the same rules, checked synchronously. */
+  /** The guard's Save: the same rules first, then the save itself. */
   const commit = () => {
     if (!note) return false;
     const r = familyNoteSchema.safeParse(form.getValues());
@@ -124,17 +129,33 @@ export default function FamilyNotePage() {
             <>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h1 className="serif text-[28px] leading-[1.1] lg:text-[32px]">{note.title}</h1>
-                {!readOnly && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      form.reset({ title: note.title, body: note.body }, { keepErrors: true });
-                      setEditing(true);
-                    }}
-                  >
-                    Edit
+                <div className="flex flex-wrap gap-2">
+                  {readOnly ? (
+                    // A Past family note: read, copy or delete (PRD §7a).
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        copy(`${note.title}\n\n${note.body}`);
+                        toast("Note copied");
+                      }}
+                    >
+                      <Copy size={16} /> Copy
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        form.reset({ title: note.title, body: note.body }, { keepErrors: true });
+                        setEditing(true);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
+                    <Trash2 size={16} /> Delete
                   </Button>
-                )}
+                </div>
               </div>
               <p className="mt-2 text-[14px] text-muted">
                 {readOnly
@@ -190,6 +211,36 @@ export default function FamilyNotePage() {
           </Panel>
         </aside>
       </div>
+      <Dialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title="Delete this note?"
+        description={
+          readOnly
+            ? "Your copy of this past note will be removed. This can't be undone."
+            : `The note will be removed for you and ${partner}. This can't be undone.`
+        }
+      >
+        <div className="flex gap-2">
+          <Button
+            variant="danger"
+            onClick={async () => {
+              setConfirmDelete(false);
+              const r = readOnly
+                ? await familyService.deletePast(note.id)
+                : await familyService.deleteNote(note.id);
+              if (!r.ok) return toast(r.error);
+              toast("Note deleted");
+              router.push("/family");
+            }}
+          >
+            Delete note
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
     </>
   );
 }

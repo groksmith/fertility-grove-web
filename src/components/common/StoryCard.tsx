@@ -8,8 +8,6 @@ import { ArrowBigUp, Bookmark, MessageSquare, MoreHorizontal } from "lucide-reac
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Name } from "@/components/common/Person";
-import { ReportDialog, useResult } from "@/components/common/Safety";
 import { SampleTag, SourceLabel, TagChip, TypeChip } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -23,6 +21,8 @@ import { useCopy } from "@/hooks/useCopy";
 import { timeAgo } from "@/lib/format";
 import { useStore } from "@/lib/mock-server";
 import type { Story } from "@/types/domain";
+import { Name } from "./Person";
+import { ReportDialog, useResult } from "./Safety";
 
 export function StoryCard({ story, detail = false }: { story: Story; detail?: boolean }) {
   const s = useStore();

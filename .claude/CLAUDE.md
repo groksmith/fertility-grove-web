@@ -146,9 +146,12 @@ into E2E (→ `toolchain`, `playwright-testing`).
 - **E2E (Playwright, `tests/`)** — every spec answers `/api/v1/*` from `tests/fixtures/api.ts`
   (`mockApi`, offline and fixed); `tests/public/` runs signed-out pages; `tests/app/` starts signed in
   with `signIn(page)` (a stored session). Add a route's reads to the fixture when a page needs more.
-  `*.responsive.spec.ts` run across mobile/tablet/desktop projects (all Chromium).
-  `tests/fixtures/page-health.ts` fails a page on any console error, CSP violation, uncaught
-  exception or missing asset.
+  `*.responsive.spec.ts` run across mobile/tablet/desktop projects (Chromium); the public specs and
+  the core member specs (`member-routes`, `api-data`) also run on `webkit-iphone` and `firefox`
+  (PRD §21 browsers; CI installs all three engines). `tests/fixtures/page-health.ts` fails a page
+  on any console error, CSP violation, uncaught exception or missing asset;
+  `tests/fixtures/axe.ts` (`axeViolations`, the project's axe-core with WCAG 2.2 AA tags, reduced
+  motion) runs on every public and member route — a new route goes in those lists.
 - **Guards (Vitest, scan the source)** — `src/architecture.test.ts` (dependency flow below),
   `src/styles/theme.test.ts` (WCAG AA contrast of token pairs, no utility shadowing),
   `src/components/shared/FormField.test.tsx` (label/hint/error wiring, axe),

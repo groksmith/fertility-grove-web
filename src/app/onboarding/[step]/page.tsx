@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CircleHelp, Lock, LogOut, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { Controller, type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { GroupCover } from "@/components/art/Brand";
 import { Backdrop } from "@/components/art/Cozy";
@@ -47,8 +47,9 @@ import {
   TREATMENTS,
 } from "@/config/options";
 import { journey, meAsMember } from "@/features/auth";
+import { familyInviteSchema } from "@/features/family";
 import { groupMatches, groupService, useGroupMatches } from "@/features/groups";
-import { GUIDE_STARTERS } from "@/features/guide";
+import { GUIDE_STARTERS, useStarterQuestions } from "@/features/guide";
 import { learnService, useArticles, useRecommendedArticles } from "@/features/learn";
 import { mentorMatches, useMentorMatches } from "@/features/mentors";
 import {
@@ -61,8 +62,19 @@ import {
 import { partnerService } from "@/features/partner";
 import { firstErrors, settingsService } from "@/features/settings";
 import { peopleMatches, socialService, usePeerMatches } from "@/features/social";
-import { get, type Me, useHydrated, useStore } from "@/lib/mock-server";
-import { checks } from "@/lib/rules/validation";
+import {
+  codeOf,
+  codesOf,
+  communityInfo,
+  hasOption,
+  isOption,
+  OPTION,
+  optionLabel,
+  optionLabels,
+} from "@/lib/api/options";
+import { get, isDemo, type Me, useHydrated, useStore } from "@/lib/mock-server";
+import { type Block, blockOrder } from "@/lib/rules/personalise";
+import { checks, TAKEN_HANDLES } from "@/lib/rules/validation";
 import type { CommunityId, MessagePolicy } from "@/types/domain";
 
 /* ------------------------------------------------------------- Screens */
@@ -145,7 +157,7 @@ function initialDraft(): Draft {
   const me = s.me;
   const partner = !!s.invitedBy;
   const d: Draft = {
-    stages: me.stages.length ? me.stages : partner ? ["I am a partner / spouse"] : [],
+    stages: me.stages.length ? me.stages : partner ? [optionLabel(OPTION.partnerOrSpouse)] : [],
     treatments: me.treatments,
     nextDate: me.nextDate,
     healthConsent: me.healthConsent,
@@ -161,7 +173,7 @@ function initialDraft(): Draft {
     lookingFor: me.lookingFor.length
       ? me.lookingFor
       : partner
-        ? ["Support as a partner, or for my partner"]
+        ? [optionLabel(OPTION.partnerSupport)]
         : [],
     // One choice (PRD §5); kept as a one-item list.
     connectStyle: (Array.isArray(me.connectStyle) ? me.connectStyle : [me.connectStyle])
@@ -184,8 +196,8 @@ function initialDraft(): Draft {
   };
   // Screen 7 defaults follow screen 4 until screen 7 has been saved once.
   if (s.step <= 7) {
-    d.wantMentor = d.lookingFor.includes("A mentor who has been through it");
-    d.showStories = d.lookingFor.includes("Hope from success stories");
+    d.wantMentor = hasOption(d.lookingFor, OPTION.mentor);
+    d.showStories = hasOption(d.lookingFor, OPTION.successStories);
   }
   return d;
 }
@@ -195,7 +207,7 @@ function suggestion(d: Pick<Draft, "stages" | "gender">): {
   pick: CommunityId | null;
   why: string;
 } {
-  const partner = d.stages.includes("I am a partner / spouse");
+  const partner = hasOption(d.stages, OPTION.partnerOrSpouse);
   const women = ["Female", "Transgender female"].includes(d.gender);
   const men = ["Male", "Transgender male"].includes(d.gender);
   if (women && !partner)
@@ -216,14 +228,14 @@ function patchFor(step: number, d: Draft): Partial<Me> {
     case 1:
       return {
         stages: d.stages,
-        treatments: d.stages.includes("Pursuing treatment") ? d.treatments : [],
-        nextDate: d.stages.includes("Pursuing treatment") ? d.nextDate : "",
+        treatments: hasOption(d.stages, OPTION.pursuingTreatment) ? d.treatments : [],
+        nextDate: hasOption(d.stages, OPTION.pursuingTreatment) ? d.nextDate : "",
         healthConsent: d.healthConsent,
       };
     case 2:
       return {
         diagnoses: d.diagnoses,
-        otherDiagnosis: d.diagnoses.includes("Other") ? d.otherDiagnosis.trim() : "",
+        otherDiagnosis: hasOption(d.diagnoses, OPTION.other) ? d.otherDiagnosis.trim() : "",
         paths: d.paths,
       };
     case 3:
@@ -269,8 +281,9 @@ type Form = UseFormReturn<OnboardingInput>;
 type StepProps = { form: Form };
 
 function Step1({ form }: StepProps) {
-  const treating = useWatch({ control: form.control, name: "stages" }).includes(
-    "Pursuing treatment",
+  const treating = hasOption(
+    useWatch({ control: form.control, name: "stages" }),
+    OPTION.pursuingTreatment,
   );
   return (
     <div className="space-y-7">
@@ -281,7 +294,7 @@ function Step1({ form }: StepProps) {
           <Choices
             legend="Journey stage"
             multi
-            options={JOURNEY_STAGES}
+            options={optionLabels("journeyStage", JOURNEY_STAGES)}
             value={field.value}
             onChange={field.onChange}
             error={fieldState.error?.message}
@@ -297,7 +310,7 @@ function Step1({ form }: StepProps) {
               <Choices
                 legend="Which treatment?"
                 multi
-                options={TREATMENTS}
+                options={optionLabels("treatment", TREATMENTS)}
                 value={field.value}
                 onChange={field.onChange}
                 hint="Optional."
@@ -365,14 +378,14 @@ function Step2({ form }: StepProps) {
           <Choices
             legend="Diagnosis"
             multi
-            options={DIAGNOSES}
+            options={optionLabels("diagnosis", DIAGNOSES)}
             value={field.value}
             onChange={field.onChange}
             hint="Optional. Pick everything a doctor has named."
           />
         )}
       />
-      {diagnoses.includes("Other") && (
+      {hasOption(diagnoses, OPTION.other) && (
         <FormField
           form={form}
           name="otherDiagnosis"
@@ -388,7 +401,7 @@ function Step2({ form }: StepProps) {
           <Choices
             legend="Path to parenthood"
             multi
-            options={PATHS}
+            options={optionLabels("pathToParenthood", PATHS)}
             value={field.value}
             onChange={field.onChange}
             hint="Optional."
@@ -409,7 +422,7 @@ function Step3({ form }: StepProps) {
         render={({ field, fieldState }) => (
           <Choices
             legend="Gender identity"
-            options={GENDERS}
+            options={optionLabels("genderIdentity", GENDERS)}
             value={field.value ? [field.value] : []}
             onChange={([g]) => field.onChange(g)}
             error={fieldState.error?.message}
@@ -417,7 +430,7 @@ function Step3({ form }: StepProps) {
           />
         )}
       />
-      {gender === "Prefer to self-describe" && (
+      {isOption(gender, OPTION.selfDescribe) && (
         <FormField
           form={form}
           name="genderSelf"
@@ -432,7 +445,7 @@ function Step3({ form }: StepProps) {
         render={({ field }) => (
           <Choices
             legend="Pronouns"
-            options={PRONOUNS}
+            options={optionLabels("pronouns", PRONOUNS)}
             value={field.value ? [field.value] : []}
             onChange={([p]) => field.onChange(p)}
             hint="Optional. Shown next to your name if you add them."
@@ -440,7 +453,7 @@ function Step3({ form }: StepProps) {
           />
         )}
       />
-      {pronouns === "Prefer to self-describe" && (
+      {isOption(pronouns, OPTION.selfDescribe) && (
         <FormField
           form={form}
           name="pronounsSelf"
@@ -459,7 +472,7 @@ function Step3({ form }: StepProps) {
           hint="Never shown."
           options={[
             { value: "", label: "Choose" },
-            ...AGE_RANGES.map((a) => ({ value: a, label: a })),
+            ...optionLabels("ageRange", AGE_RANGES).map((a) => ({ value: a, label: a })),
           ]}
         />
         <FormField
@@ -486,7 +499,7 @@ function Step4({ form }: StepProps) {
           <Choices
             legend="I'm looking for"
             multi
-            options={LOOKING_FOR}
+            options={optionLabels("lookingFor", LOOKING_FOR)}
             value={field.value}
             onChange={field.onChange}
             error={fieldState.error?.message}
@@ -499,7 +512,7 @@ function Step4({ form }: StepProps) {
         render={({ field }) => (
           <Choices
             legend="How I like to connect"
-            options={CONNECT_STYLES}
+            options={optionLabels("connectPreference", CONNECT_STYLES)}
             value={field.value}
             onChange={field.onChange}
             hint="Optional."
@@ -512,7 +525,17 @@ function Step4({ form }: StepProps) {
 
 function Step5({ form }: StepProps) {
   const [stages, gender] = useWatch({ control: form.control, name: ["stages", "gender"] });
-  const { pick, why } = suggestion({ stages, gender });
+  const local = suggestion({ stages, gender });
+  // The API's suggestion wins (GET /onboarding, refreshed after screens 1 and 3); the reason is
+  // the local one when both agree, a plain one otherwise. The demo has only the local pick.
+  const suggested = useStore((s) => s.suggestedCommunity);
+  const pick = suggested ?? local.pick;
+  const why =
+    !suggested || suggested === local.pick ? local.why : "Suggested from your answers so far.";
+  // Preselect it (PRD §5 screen 5), unless the member has already chosen.
+  useEffect(() => {
+    if (pick && !form.getValues("community")) form.setValue("community", pick);
+  }, [pick, form]);
   const order: CommunityId[] =
     pick === "partners" ? ["partners", "womens"] : ["womens", "partners"];
   return (
@@ -526,7 +549,7 @@ function Step5({ form }: StepProps) {
           <div className="grid gap-3">
             {order.map((id) => {
               const on = field.value === id;
-              const c = COMMUNITIES[id];
+              const c = communityInfo(id, COMMUNITIES[id]);
               return (
                 <label
                   key={id}
@@ -598,7 +621,8 @@ function Step6({ form, touched, touch }: StepProps & { touched: boolean; touch: 
       "aboutMe",
     ],
   });
-  const live = handle ? checks.handle(handle) : undefined;
+  // The demo knows its members' handles; for a real member the API answers on Next.
+  const live = handle ? checks.handle(handle, isDemo() ? TAKEN_HANDLES : []) : undefined;
   const preview = {
     ...meAsMember(get()),
     firstName: firstName || "Your",
@@ -607,9 +631,11 @@ function Step6({ form, touched, touch }: StepProps & { touched: boolean; touch: 
     showRealName,
     avatarHue,
     pronouns:
-      pronouns && !["Prefer not to say", "Prefer to self-describe"].includes(pronouns)
+      pronouns &&
+      !isOption(pronouns, OPTION.preferNotToSay) &&
+      !isOption(pronouns, OPTION.selfDescribe)
         ? pronouns
-        : pronouns === "Prefer to self-describe"
+        : isOption(pronouns, OPTION.selfDescribe)
           ? pronounsSelf || undefined
           : undefined,
     badges: [],
@@ -920,30 +946,189 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
   useGroupMatches("Onboarding", complete);
   usePeerMatches(complete);
   useMentorMatches(complete && s.me.wantMentor);
-  useRecommendedArticles(complete);
+  const picks = useRecommendedArticles(complete).data?.articles;
   // The library's first page, to fill "Read first" (and its samples while the library is empty).
   useArticles();
+  const starterQuestions = useStarterQuestions().data;
   const groups = groupMatches(s, 5);
   const people = peopleMatches(s, 3);
   const mentors = s.me.wantMentor ? mentorMatches(s, 3) : [];
   const j = journey(s);
-  // GET /learn/recommended (personal when health answers allow), else the library's first.
-  // Samples are matched on the diagnosis here, as the prototype did.
-  const recommended =
-    s.demo || s.articles.some((a) => a.sample)
-      ? s.articles.filter((a) => a.diagnoses.some((d) => j.diagnoses.includes(d)))
-      : (s.recommendedArticles ?? []).flatMap((r) => s.articles.filter((a) => a.slug === r.slug));
+  // "Read first" (PRD §5 screen 8): GET /learn/recommended with the API's reason for each, else
+  // the library's first. Samples are matched on the diagnosis here, as the prototype did.
+  const local = s.demo || s.articles.some((a) => a.sample);
+  const reasons = new Map((local ? [] : (picks ?? [])).map((a) => [a.id, a.reason ?? ""]));
+  const recommended = local
+    ? s.articles.filter((a) => a.diagnoses.some((d) => j.diagnoses.includes(d)))
+    : [...reasons.keys()].flatMap((id) => s.articles.filter((a) => a.slug === id));
   const articles = recommended
     .concat(s.articles)
     .filter((a, i, all) => all.indexOf(a) === i)
     .slice(0, 3);
-  const starters =
-    GUIDE_STARTERS[j.diagnoses.find((d) => GUIDE_STARTERS[d]) ?? "default"] ??
-    GUIDE_STARTERS.default;
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteErr, setInviteErr] = useState<string>();
-  const [invited, setInvited] = useState(false);
+  const reasonFor = (a: (typeof articles)[number]) =>
+    reasons.get(a.slug) ||
+    (j.diagnoses.some((d) => a.diagnoses.includes(d))
+      ? `Matched on ${a.diagnosis.toLowerCase()}.`
+      : "A good place to start.");
+  // GET /guide/starter-questions; the prototype's, by diagnosis, in the demo or while it has none.
+  const starters = starterQuestions?.length
+    ? starterQuestions
+    : (GUIDE_STARTERS[j.diagnoses.find((d) => GUIDE_STARTERS[d]) ?? "default"] ??
+      GUIDE_STARTERS.default);
+  const inviteForm = useForm({
+    resolver: zodResolver(familyInviteSchema),
+    defaultValues: { email: "", note: "" },
+    reValidateMode: "onSubmit",
+    shouldFocusError: false,
+  });
+  const [invited, setInvited] = useState<string>();
   const showInvite = !s.invitedBy && !s.partner.linked;
+
+  // The four suggestion blocks, in the order the member's answers ask for (PRD §5, §11).
+  const blocks: Record<Block, React.ReactNode> = {
+    groups: (
+      <>
+        {groups.length > 0 && (
+          <Panel className="p-5 sm:p-6" aria-labelledby="g8">
+            <h2 id="g8" className="text-[16px] font-semibold">
+              Groups for you
+            </h2>
+            <ul className="mt-3 space-y-3">
+              {groups.map(({ group, why }) => {
+                const joined = s.joined.includes(group.id);
+                return (
+                  <li key={group.id} className="flex items-center gap-3">
+                    <GroupCover group={group} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold">{group.name}</p>
+                      <p className="truncate text-[13px] text-muted">{why}</p>
+                    </div>
+                    {!joined && (
+                      <button
+                        type="button"
+                        onClick={() => groupService.notForMe(group.id)}
+                        className="press inline-flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+                      >
+                        Not for me
+                      </button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant={joined ? "quiet" : "secondary"}
+                      aria-pressed={joined}
+                      onClick={() => groupService.toggleJoin(group.id)}
+                    >
+                      {joined ? "Joined" : "Join"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        )}
+      </>
+    ),
+    people: (
+      <>
+        {people.length > 0 && (
+          <Panel className="p-5 sm:p-6" aria-labelledby="p8">
+            <h2 id="p8" className="text-[16px] font-semibold">
+              People on your path
+            </h2>
+            <ul className="mt-3 space-y-3">
+              {people.map(({ member, why }) => {
+                const on = s.following.includes(member.id);
+                return (
+                  <li key={member.id}>
+                    <Person member={member} sub={why}>
+                      <Button
+                        size="sm"
+                        variant={on ? "quiet" : "secondary"}
+                        aria-pressed={on}
+                        onClick={() => socialService.toggleFollow(member.id)}
+                      >
+                        {on ? "Following" : "Follow"}
+                      </Button>
+                    </Person>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        )}
+      </>
+    ),
+    mentors: (
+      <>
+        {mentors.length > 0 && (
+          <Panel className="p-5 sm:p-6" aria-labelledby="m8">
+            <h2 id="m8" className="text-[16px] font-semibold">
+              Mentors who have been there
+            </h2>
+            <ul className="mt-3 space-y-4">
+              {mentors.map(({ member, why }) => (
+                <li key={member.id}>
+                  <Person member={member} sub={why} />
+                  {member.mentor && (
+                    <p className="mt-1.5 pl-[52px] text-[14px] leading-relaxed text-ink-soft line-clamp-2">
+                      {member.mentor.bio}
+                    </p>
+                  )}
+                  <div className="mt-2 pl-[52px]">
+                    <Button size="sm" variant="ghost" onClick={() => finish(`/u/${member.handle}`)}>
+                      View profile
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </>
+    ),
+    articles: (
+      <Panel className="p-5 sm:p-6" aria-labelledby="r8">
+        <h2 id="r8" className="text-[16px] font-semibold">
+          Read first
+        </h2>
+        <ul className="mt-3 space-y-3">
+          {articles.map((a) => {
+            const saved = s.savedArticles.includes(a.slug);
+            return (
+              <li key={a.slug} className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
+                    <span className="min-w-0">{a.title}</span>
+                    {a.sample && <SampleTag />}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
+                    {reasonFor(a)} {a.summary}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => finish(`/learn/${a.slug}`)}>
+                    Read
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={saved ? "quiet" : "secondary"}
+                    aria-pressed={saved}
+                    onClick={() => learnService.toggleSave(a.slug)}
+                  >
+                    {saved ? "Saved" : "Save"}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+    ),
+  };
+  const order = blockOrder(
+    codesOf(s.me.lookingFor),
+    s.me.connectStyle[0] && codeOf(s.me.connectStyle[0]),
+  );
 
   // Screen 8 completes onboarding as it opens: the personal invite link is
   // behind the onboarding gate (PRD §5, §10).
@@ -971,131 +1156,15 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
         </div>
       </div>
 
-      {groups.length > 0 && (
-        <Panel className="p-5 sm:p-6" aria-labelledby="g8">
-          <h2 id="g8" className="text-[16px] font-semibold">
-            Groups for you
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {groups.map(({ group, why }) => {
-              const joined = s.joined.includes(group.id);
-              return (
-                <li key={group.id} className="flex items-center gap-3">
-                  <GroupCover group={group} size={44} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">{group.name}</p>
-                    <p className="truncate text-[13px] text-muted">{why}</p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant={joined ? "quiet" : "secondary"}
-                    aria-pressed={joined}
-                    onClick={() => groupService.toggleJoin(group.id)}
-                  >
-                    {joined ? "Joined" : "Join"}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
-      )}
-
-      {people.length > 0 && (
-        <Panel className="p-5 sm:p-6" aria-labelledby="p8">
-          <h2 id="p8" className="text-[16px] font-semibold">
-            People on your path
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {people.map(({ member, why }) => {
-              const on = s.following.includes(member.id);
-              return (
-                <li key={member.id}>
-                  <Person member={member} sub={why}>
-                    <Button
-                      size="sm"
-                      variant={on ? "quiet" : "secondary"}
-                      aria-pressed={on}
-                      onClick={() => socialService.toggleFollow(member.id)}
-                    >
-                      {on ? "Following" : "Follow"}
-                    </Button>
-                  </Person>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
-      )}
-
-      {mentors.length > 0 && (
-        <Panel className="p-5 sm:p-6" aria-labelledby="m8">
-          <h2 id="m8" className="text-[16px] font-semibold">
-            Mentors who have been there
-          </h2>
-          <ul className="mt-3 space-y-4">
-            {mentors.map(({ member, why }) => (
-              <li key={member.id}>
-                <Person member={member} sub={why} />
-                {member.mentor && (
-                  <p className="mt-1.5 pl-[52px] text-[14px] leading-relaxed text-ink-soft line-clamp-2">
-                    {member.mentor.bio}
-                  </p>
-                )}
-                <div className="mt-2 pl-[52px]">
-                  <Button size="sm" variant="ghost" onClick={() => finish(`/u/${member.handle}`)}>
-                    View profile
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
-
-      <Panel className="p-5 sm:p-6" aria-labelledby="r8">
-        <h2 id="r8" className="text-[16px] font-semibold">
-          Suggested readings
-        </h2>
-        <ul className="mt-3 space-y-3">
-          {articles.map((a) => {
-            const saved = s.savedArticles.includes(a.slug);
-            return (
-              <li key={a.slug} className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
-                    <span className="min-w-0">{a.title}</span>
-                    {a.sample && <SampleTag />}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
-                    {j.diagnoses.some((d) => a.diagnoses.includes(d))
-                      ? `Matched on ${a.diagnosis.toLowerCase()}. `
-                      : "A good place to start. "}
-                    {a.summary}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => finish(`/learn/${a.slug}`)}>
-                    Read
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={saved ? "quiet" : "secondary"}
-                    aria-pressed={saved}
-                    onClick={() => learnService.toggleSave(a.slug)}
-                  >
-                    {saved ? "Saved" : "Save"}
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Panel>
+      {order.map((b) => (
+        <Fragment key={b}>{blocks[b]}</Fragment>
+      ))}
 
       <Panel className="p-5 sm:p-6" aria-labelledby="q8">
-        <h2 id="q8" className="flex items-center gap-2 text-[16px] font-semibold">
+        <h2 id="q8" className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
           <Sparkles size={17} className="text-blue-ink" aria-hidden /> Ask the Grove Guide
+          {/* The prototype's questions while the admins have set none: marked as samples. */}
+          {starterQuestions?.length === 0 && !s.demo && <SampleTag />}
         </h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">
           Answers come from our clinician-reviewed library. You can also ask about information you
@@ -1126,36 +1195,48 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
           </p>
           {invited ? (
             <p role="status" className="mt-3 text-[15px] font-semibold text-green-ink">
-              Invite sent to {inviteEmail}.
+              Invite sent to {invited}.
             </p>
           ) : (
-            <div className="mt-3 flex flex-wrap items-start gap-2">
-              <div className="min-w-[220px] flex-1">
-                <Field label="Partner's email" error={inviteErr}>
-                  <Input
-                    type="email"
-                    autoComplete="off"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Button
-                variant="secondary"
-                className="sm:mt-[30px]"
-                onClick={async () => {
-                  if (preview) {
-                    toast("Preview only: nothing was sent");
-                    return;
-                  }
-                  const r = await partnerService.invite(inviteEmail, "");
-                  if (!r.ok) setInviteErr(r.error);
-                  else setInvited(true);
-                }}
-              >
+            <form
+              noValidate
+              className="mt-3 space-y-3"
+              onSubmit={inviteForm.handleSubmit(async ({ email, note }) => {
+                if (preview) {
+                  toast("Preview only: nothing was sent");
+                  return;
+                }
+                const r = await partnerService.invite(email, note);
+                if (!r.ok) inviteForm.setError("email", { message: r.error });
+                else setInvited(email.trim());
+              })}
+            >
+              <FormField
+                form={inviteForm}
+                name="email"
+                kind="email"
+                label="Partner's email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoComplete="off"
+              />
+              <FormField
+                form={inviteForm}
+                name="note"
+                kind="textarea"
+                label="Personal note"
+                optional
+                counterMax={300}
+                hint="Shown on the invite page only, never in the email."
+                rows={2}
+                max={300}
+                hardStop
+                controlClassName="min-h-16"
+              />
+              <Button type="submit" variant="secondary">
                 Send invite
               </Button>
-            </div>
+            </form>
           )}
         </Panel>
       )}

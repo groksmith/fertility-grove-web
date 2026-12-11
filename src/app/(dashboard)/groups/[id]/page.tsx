@@ -166,7 +166,11 @@ export default function GroupPage() {
           <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink-soft">
             {group.description}
           </p>
-          {match && <p className="mt-2 text-[13px] font-semibold text-green-ink">{match.why}</p>}
+          {/* A Members-only group the member hasn't joined shows its name and description only
+              (PRD §8 criterion 3). */}
+          {match && !locked && (
+            <p className="mt-2 text-[13px] font-semibold text-green-ink">{match.why}</p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             {faces.length > 0 && (
               <span aria-hidden className="flex -space-x-2">
@@ -181,12 +185,19 @@ export default function GroupPage() {
               <span className="font-semibold" style={{ color: `var(--${hue}-700)` }}>
                 {group.type} group
               </span>
-              ·<strong className="font-semibold text-ink">{group.members.toLocaleString()}</strong>{" "}
-              {group.members === 1 ? "member" : "members"} ·
-              <SampleValue sample={weekly.sample}>
-                <strong className="font-semibold text-ink">{weekly.value}</strong>{" "}
-                {weekly.value === 1 ? "post" : "posts"} this week
-              </SampleValue>
+              {!locked && (
+                <>
+                  ·
+                  <strong className="font-semibold text-ink">
+                    {group.members.toLocaleString()}
+                  </strong>{" "}
+                  {group.members === 1 ? "member" : "members"} ·
+                  <SampleValue sample={weekly.sample}>
+                    <strong className="font-semibold text-ink">{weekly.value}</strong>{" "}
+                    {weekly.value === 1 ? "post" : "posts"} this week
+                  </SampleValue>
+                </>
+              )}
               {group.readAccess === "members-only" && (
                 <span className="inline-flex items-center gap-1">
                   · <Lock size={12} aria-hidden /> Members-only
@@ -379,10 +390,12 @@ export default function GroupPage() {
             )}
             <Panel className="p-5">
               <h2 className="text-[16px] font-semibold">Group rules</h2>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-                {group.rules ??
-                  "Be kind, share your own experience, and keep medical details general. The community guidelines apply here too."}
-              </p>
+              {/* No rules of its own: only the community guidelines link. */}
+              {group.rules && (
+                <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line text-ink-soft">
+                  {group.rules}
+                </p>
+              )}
               <Link
                 href="/help#guidelines"
                 className="mt-3 inline-block text-[14px] font-semibold text-accent hover:underline"
