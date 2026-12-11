@@ -76,14 +76,16 @@ function itemHref(i: FamilyItem) {
 }
 
 function Invite({ s }: { s: State }) {
-  const inv = s.partner.invite;
+  // Every pending invite (GET /profile/me/partner keeps up to 10); the demo has its one.
+  const invites =
+    s.partner.invites ?? (s.partner.invite?.status === "pending" ? [s.partner.invite] : []);
   // The service's message shows under the email on submit and stays until the next submit.
   const form = useForm({
     resolver: zodResolver(familyInviteSchema),
     defaultValues: { email: "", note: "" },
     reValidateMode: "onSubmit",
   });
-  const pending = inv?.status === "pending";
+  const pending = invites.length > 0;
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
       <Panel className="p-6 sm:p-8">
@@ -96,34 +98,41 @@ function Invite({ s }: { s: State }) {
           choose to share it, and your messages and Guide chats always stay yours.
         </p>
         {pending ? (
-          <div className="mt-6 rounded-[14px] bg-raised p-4">
-            <p className="text-[15px]">
-              Invite sent to <strong>{inv.email}</strong>. It expires in {14 - inv.daysAgo} days.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  const r = await partnerService.resend();
-                  toast(r.ok ? "Invite sent again" : r.error);
-                }}
-              >
-                Resend
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  partnerService.cancel();
-                  toast("Invite cancelled");
-                }}
-              >
-                Cancel invite
-              </Button>
-            </div>
-            <p className="mt-2 text-[13px] text-muted">You can resend once a day, up to 3 times.</p>
-          </div>
+          <ul className="mt-6 space-y-3">
+            {invites.map((inv) => (
+              <li key={inv.id ?? inv.email} className="rounded-[14px] bg-raised p-4">
+                <p className="text-[15px] [overflow-wrap:anywhere]">
+                  Invite sent to <strong>{inv.email}</strong>. It expires in{" "}
+                  {Math.max(0, 14 - inv.daysAgo)} days.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      const r = await partnerService.resend(inv.id);
+                      toast(r.ok ? "Invite sent again" : r.error);
+                    }}
+                  >
+                    Resend
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      partnerService.cancel(inv.id);
+                      toast("Invite cancelled");
+                    }}
+                  >
+                    Cancel invite
+                  </Button>
+                </div>
+                <p className="mt-2 text-[13px] text-muted">
+                  You can resend once a day, up to 3 times.
+                </p>
+              </li>
+            ))}
+          </ul>
         ) : (
           <form
             className="mt-6 space-y-5"

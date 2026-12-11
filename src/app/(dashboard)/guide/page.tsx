@@ -14,7 +14,7 @@ import { GroupCover } from "@/components/art/Brand";
 import { Spot } from "@/components/art/Scenes";
 import { Crisis } from "@/components/common/Crisis";
 import { useResult } from "@/components/common/Safety";
-import { FormField, PageHeader } from "@/components/shared";
+import { FormField, PageHeader, SampleTag } from "@/components/shared";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
@@ -407,10 +407,13 @@ function GuideScreen() {
                 <h2 className="mt-3 text-[20px] font-semibold">
                   Ask about your diagnosis, a treatment step or your next appointment
                 </h2>
-                <p className="mt-1 text-[14px] text-muted">
+                <p className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[14px] text-muted">
                   {starterKey
                     ? `Suggested for ${starterKey.toLowerCase().replace("pcos", "PCOS")}`
                     : "A few places to start"}
+                  {/* The prototype's questions while the admins have set none (samples while
+                      empty): marked, as every stand-in is. */}
+                  {apiStarters?.length === 0 && !s.demo && <SampleTag />}
                 </p>
                 <ul className="mt-5 flex w-full max-w-xl flex-col gap-2">
                   {starters.map((st) => (

@@ -192,3 +192,16 @@ test("a thread follows canReply and canEdit", async ({ page }) => {
   await expect(page.getByText("@maya_m isn't taking messages.").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Edit/ })).toHaveCount(0);
 });
+
+test("the Dashboard and family space list every pending invite", async ({ page }) => {
+  await signIn(
+    page,
+    PARTNER({ invites: [invite("i1", "sam@grove.test"), invite("i2", "alex@grove.test")] }),
+  );
+  for (const route of ["/dashboard", "/family"]) {
+    await page.goto(route, { waitUntil: "networkidle" });
+    await expect(page.getByText("sam@grove.test")).toBeVisible();
+    await expect(page.getByText("alex@grove.test")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Resend" })).toHaveCount(2);
+  }
+});

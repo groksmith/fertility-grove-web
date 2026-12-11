@@ -1161,8 +1161,10 @@ function Step8({ finish, preview }: { finish: (to: string) => void; preview: boo
       ))}
 
       <Panel className="p-5 sm:p-6" aria-labelledby="q8">
-        <h2 id="q8" className="flex items-center gap-2 text-[16px] font-semibold">
+        <h2 id="q8" className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
           <Sparkles size={17} className="text-blue-ink" aria-hidden /> Ask the Grove Guide
+          {/* The prototype's questions while the admins have set none: marked as samples. */}
+          {starterQuestions?.length === 0 && !s.demo && <SampleTag />}
         </h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">
           Answers come from our clinician-reviewed library. You can also ask about information you

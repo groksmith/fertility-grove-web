@@ -505,7 +505,8 @@ function PartnerCard() {
     shouldFocusError: false,
   });
   const p = s.partner;
-  const inv = p.invite;
+  // Every pending invite (GET /profile/me/partner keeps up to 10); the demo has its one.
+  const pending = p.invites ?? (p.invite?.status === "pending" ? [p.invite] : []);
 
   return (
     <Panel className="p-5" aria-labelledby="partner-h">
@@ -523,26 +524,33 @@ function PartnerCard() {
             Open family space
           </LinkButton>
         </>
-      ) : inv && inv.status === "pending" ? (
+      ) : pending.length > 0 ? (
         <>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-            Invite sent to <strong className="text-ink">{inv.email}</strong>. It expires in 14 days.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={async () => {
-                const r = await partnerService.resend();
-                toast(r.ok ? "Invite sent again" : r.error);
-              }}
-            >
-              Resend
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => partnerService.cancel()}>
-              Cancel invite
-            </Button>
-          </div>
+          <ul className="mt-1.5 space-y-3">
+            {pending.map((inv) => (
+              <li key={inv.id ?? inv.email}>
+                <p className="text-[14px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]">
+                  Invite sent to <strong className="text-ink">{inv.email}</strong>. It expires in 14
+                  days.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      const r = await partnerService.resend(inv.id);
+                      toast(r.ok ? "Invite sent again" : r.error);
+                    }}
+                  >
+                    Resend
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => partnerService.cancel(inv.id)}>
+                    Cancel invite
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
           {/* The offline demo has no second account to accept with. */}
           {s.demo && (
             <button

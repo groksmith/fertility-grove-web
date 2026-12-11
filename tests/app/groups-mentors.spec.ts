@@ -239,3 +239,14 @@ test("a removed mentor badge says why setup is closed", async ({ page }) => {
     page.getByText("Your mentor badge was removed. Only an admin can give it back."),
   ).toBeVisible();
 });
+
+test("the Guide's stand-in starter questions are marked Sample when the admins set none", async ({
+  page,
+}) => {
+  await signIn(page, {
+    "GET /guide/starter-questions": [],
+    "GET /guide/chats": { chats: [], page: 1, pageSize: 20, totalCount: 0 },
+  });
+  await page.goto("/guide", { waitUntil: "networkidle" });
+  await expect(page.getByText("Sample", { exact: true }).first()).toBeVisible();
+});
